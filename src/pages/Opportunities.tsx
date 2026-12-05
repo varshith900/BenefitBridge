@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
-import { getRankedBenefits } from '../services/prioritizationEngine';
+import { useAuth } from '../hooks/useAuth';
+import { getRankedBenefitsWithStatus } from '../services/prioritizationEngine';
 import type { RankedOpportunity } from '../services/prioritizationEngine';
+import type { BenefitsCatalogResult } from '../types/benefit';
 import {
   createApplication, getApplicationForBenefit, transitionApplication,
 } from '../services/applicationService';
@@ -14,6 +15,9 @@ import {
 import { Layout } from '../components/Layout';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/utils';
+
+type StatusFilter = 'All' | 'Eligible' | 'Potentially Eligible' | 'Not Eligible';
+const STATUS_FILTERS: StatusFilter[] = ['All', 'Eligible', 'Potentially Eligible', 'Not Eligible'];
 
 function StatusBadge({ status }: { status: RankedOpportunity['result']['status'] }) {
   const styles = {
@@ -104,27 +108,64 @@ export function Opportunities() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [opportunities, setOpportunities] = useState<RankedOpportunity[]>([]);
+  const [catalogStatus, setCatalogStatus] = useState<BenefitsCatalogResult | null>(null);
+  const [profileMissing, setProfileMissing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'All' | 'Eligible' | 'Potentially Eligible' | 'Not Eligible'>('All');
+  const [filter, setFilter] = useState<StatusFilter>('Eligible');
   const [sectorFilter, setSectorFilter] = useState<string>('All');
   
   // Application Preparation Modal state
   const [selectedOpp, setSelectedOpp] = useState<RankedOpportunity | null>(null);
   const [preparingAction, setPreparingAction] = useState(false);
 
-  const load = async () => {
+  const load = async (forceRefresh = true) => {
     if (!user) return;
     setLoading(true);
-    const results = await getRankedBenefits(user.uid);
-    setOpportunities(results);
-    setLoading(false);
+    setErrorMessage(null);
+    try {
+      const res = await getRankedBenefitsWithStatus(user.uid, { forceRefresh });
+      setOpportunities(res.opportunities);
+      setCatalogStatus(res.catalog);
+      setProfileMissing(res.profileMissing);
+    } catch (err) {
+      console.error('Failed to evaluate opportunities:', err);
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to load benefit opportunities right now.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => { load(); }, [user]);
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    getRankedBenefitsWithStatus(user.uid)
+      .then(res => {
+        if (!active) return;
+        setErrorMessage(null);
+        setOpportunities(res.opportunities);
+        setCatalogStatus(res.catalog);
+        setProfileMissing(res.profileMissing);
+      })
+      .catch(err => {
+        if (!active) return;
+        console.error('Failed to evaluate opportunities:', err);
+        setErrorMessage(err instanceof Error ? err.message : 'Unable to load benefit opportunities right now.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const categories = ['All', ...Array.from(new Set(opportunities.map(o => o.benefit.category))).sort()];
+  const activeSectorFilter = categories.includes(sectorFilter) ? sectorFilter : 'All';
 
   const filtered = opportunities.filter(o => {
     const statusMatch = filter === 'All' || o.result.status === filter;
-    const sectorMatch = sectorFilter === 'All' || o.benefit.category.includes(sectorFilter);
+    const sectorMatch = activeSectorFilter === 'All' || o.benefit.category === activeSectorFilter;
     return statusMatch && sectorMatch;
   });
 
@@ -207,7 +248,7 @@ export function Opportunities() {
               Personalized scholarships, subsidies, and government schemes matching your profile.</p>
           </div>
           <button
-            onClick={load}
+            onClick={() => load(true)}
             disabled={loading}
             className="inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-sm dark:shadow-none transition-all disabled:opacity-50"
           >
@@ -215,6 +256,32 @@ export function Opportunities() {
             {loading ? 'Analyzing...' : 'Re-run Analysis'}
           </button>
         </div>
+
+        {/* Catalog Status / Fallback Notices */}
+        {catalogStatus?.error && opportunities.length > 0 && (
+          <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-sm">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>{catalogStatus.error}</span>
+            </div>
+            <button
+              onClick={() => load(true)}
+              disabled={loading}
+              className="self-start sm:self-auto px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 dark:bg-amber-900/50 hover:bg-amber-200 dark:hover:bg-amber-900 transition-colors shrink-0"
+            >
+              Retry Firestore
+            </button>
+          </div>
+        )}
+
+        {!catalogStatus?.error && catalogStatus?.firestoreEmpty && opportunities.length > 0 && (
+          <div className="mb-6 flex items-start gap-2.5 p-4 rounded-2xl border border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/30 text-blue-800 dark:text-blue-300 text-sm">
+            <Info className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>
+              Firestore <code className="font-mono text-xs px-1 py-0.5 rounded bg-blue-100 dark:bg-blue-900/50">benefits</code> catalog is not seeded yet — displaying bundled baseline schemes.
+            </span>
+          </div>
+        )}
 
         {/* Stats Row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
@@ -235,13 +302,13 @@ export function Opportunities() {
 
         {/* Filters */}
         <div className="flex flex-col md:flex-row gap-3 mb-6">
-          <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 w-full md:w-auto">
-            {['All', 'Eligible', 'Potentially Eligible', 'Not Eligible'].map(f => (
+          <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 w-full md:w-auto overflow-x-auto">
+            {STATUS_FILTERS.map(f => (
               <button
                 key={f}
-                onClick={() => setFilter(f as any)}
+                onClick={() => setFilter(f)}
                 className={cn(
-                  "flex-1 md:flex-none px-4 py-1.5 rounded-lg text-sm font-medium transition-colors relative",
+                  "flex-1 md:flex-none whitespace-nowrap px-4 py-1.5 rounded-lg text-sm font-medium transition-colors relative",
                   filter === f
                     ? "text-slate-900 dark:text-white"
                     : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
@@ -256,18 +323,18 @@ export function Opportunities() {
           </div>
 
           <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 w-full md:w-auto overflow-x-auto">
-            {['All', 'Scholarship', 'Subsidy', 'Government', 'Private'].map(s => (
+            {categories.map(s => (
               <button
                 key={s}
                 onClick={() => setSectorFilter(s)}
                 className={cn(
                   "whitespace-nowrap px-4 py-1.5 rounded-lg text-sm font-medium transition-colors relative",
-                  sectorFilter === s
+                  activeSectorFilter === s
                     ? "text-slate-900 dark:text-white"
                     : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
                 )}
               >
-                {sectorFilter === s && (
+                {activeSectorFilter === s && (
                   <motion.div layoutId="sectorFilter" className="absolute inset-0 bg-white dark:bg-slate-800 rounded-lg shadow-sm dark:shadow-none z-0" />
                 )}
                 <span className="relative z-10">{s}</span>
@@ -281,7 +348,35 @@ export function Opportunities() {
           {loading && opportunities.length === 0 && (
             <div className="py-20 text-center text-slate-500 dark:text-slate-400">
               <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4" />
-              <p>Analyzing profile against massive benefits dataset...</p>
+              <p>Loading benefit schemes and analyzing your profile...</p>
+            </div>
+          )}
+
+          {errorMessage && opportunities.length === 0 && !loading && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm dark:shadow-none border border-red-200 dark:border-red-900/60 p-12 text-center">
+              <XCircle className="w-12 h-12 mx-auto text-red-400 mb-4" />
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-2 font-heading">Failed to load opportunities</h3>
+              <p className="text-slate-500 dark:text-slate-400 text-sm mb-5">{errorMessage}</p>
+              <button
+                onClick={() => load(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-700 dark:hover:bg-slate-200 transition-colors"
+              >
+                <RefreshCw className="w-4 h-4" /> Try Again
+              </button>
+            </div>
+          )}
+
+          {profileMissing && !errorMessage && !loading && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm dark:shadow-none border border-slate-200 dark:border-slate-800 p-12 text-center">
+              <Info className="w-12 h-12 mx-auto text-amber-500 mb-4" />
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-2 font-heading">Profile required for eligibility check</h3>
+              <p className="text-slate-500 dark:text-slate-400 text-sm mb-5">Complete your profile details so BenefitBridge can match and rank eligible schemes for you.</p>
+              <button
+                onClick={() => navigate('/profile')}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
+              >
+                Complete Profile <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
           )}
 
@@ -390,11 +485,28 @@ export function Opportunities() {
             </motion.div>
           ))}
 
-          {filtered.length === 0 && !loading && (
+          {filtered.length === 0 && !loading && !errorMessage && !profileMissing && (
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm dark:shadow-none border border-slate-200 dark:border-slate-800 p-12 text-center">
               <Activity className="w-12 h-12 mx-auto text-slate-200 dark:text-slate-700 mb-4" />
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-2 font-heading">No results found</h3>
-              <p className="text-slate-500 dark:text-slate-400 text-sm">Try checking a different category or updating your profile.</p>
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-2 font-heading">
+                {opportunities.length === 0 ? 'No benefit schemes available' : 'No matching benefits found'}
+              </h3>
+              <p className="text-slate-500 dark:text-slate-400 text-sm mb-4">
+                {opportunities.length === 0
+                  ? 'No active benefit schemes were returned. Try refreshing or check your Firestore catalog.'
+                  : 'Try adjusting your eligibility status or category filters.'}
+              </p>
+              {opportunities.length > 0 && (filter !== 'All' || activeSectorFilter !== 'All') && (
+                <button
+                  onClick={() => {
+                    setFilter('All');
+                    setSectorFilter('All');
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                >
+                  Reset Filters
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -1,10 +1,10 @@
 ﻿import { getUserProfile } from '../userService';
-import { CURATED_BENEFITS } from '../../data/benefits';
+import { getActiveBenefits, getBenefitById } from '../benefitService';
 import { evaluateEligibility } from '../eligibilityEngine';
 import {
   createTask, getPendingTasks, updateTaskStatus,
 } from '../taskService';
-import { getUserDocuments } from '../documentService';
+import { getUserDocuments, hasDocumentBlob } from '../documentService';
 import {
   getUserApplications, getApplication, createApplication,
   transitionApplication, recordExternalSubmission,
@@ -206,33 +206,63 @@ export async function executeTool(
     }
 
     case 'find_benefits': {
-      result = CURATED_BENEFITS.map(b => ({
-        id: b.id,
-        title: b.title,
-        issuer: b.issuer,
-        category: b.category,
-        benefitAmount: b.benefitAmount,
-        deadline: b.deadline,
-        requiredDocuments: b.requiredDocuments,
-        isRenewable: b.isRenewable,
-      }));
+      const [profileData, docs, benefits] = await Promise.all([
+        getUserProfile(uid),
+        getUserDocuments(uid),
+        getActiveBenefits(),
+      ]);
+      const profile = profileData || fallbackProfile;
+      const docTypes = docs.map(d => d.type);
+      const statusOrder: Record<string, number> = {
+        Eligible: 0,
+        'Potentially Eligible': 1,
+        'Not Eligible': 2,
+      };
+      result = benefits
+        .map(b => {
+          const evalResult = evaluateEligibility(profile, b, docTypes);
+          return {
+            id: b.id,
+            title: b.title,
+            issuer: b.issuer,
+            category: b.category,
+            benefitAmount: b.benefitAmount,
+            deadline: b.deadline,
+            requiredDocuments: b.requiredDocuments,
+            isRenewable: b.isRenewable,
+            eligibilityStatus: evalResult.status,
+            matchedReasons: evalResult.matchedReasons,
+            missingFields: evalResult.missingFields,
+            ineligibleReasons: evalResult.ineligibleReasons,
+          };
+        })
+        .sort((a, b) => (statusOrder[a.eligibilityStatus] ?? 9) - (statusOrder[b.eligibilityStatus] ?? 9));
       break;
     }
 
     case 'check_eligibility': {
-      const profile = (await getUserProfile(uid)) || fallbackProfile;
-      const docs = await getUserDocuments(uid);
+      const [profileData, docs, benefits] = await Promise.all([
+        getUserProfile(uid),
+        getUserDocuments(uid),
+        getActiveBenefits(),
+      ]);
+      const profile = profileData || fallbackProfile;
       const docTypes = docs.map(d => d.type);
-      
-      const ids = args.benefitIds || (args.benefitId ? [args.benefitId] : []);
-      
+      const benefitMap = new Map(benefits.map(b => [b.id, b]));
+
+      const ids: string[] = Array.isArray(args.benefitIds)
+        ? args.benefitIds
+        : typeof args.benefitId === 'string'
+          ? [args.benefitId]
+          : [];
+
       const results = ids.map((id: string) => {
-        const benefit = CURATED_BENEFITS.find(b => b.id === id);
+        const benefit = benefitMap.get(id);
         if (!benefit) return { benefitId: id, error: 'Benefit not found.' };
         const evalResult = evaluateEligibility(profile, benefit, docTypes);
         return evalResult;
       });
-      
+
       result = results;
       break;
     }
@@ -246,6 +276,9 @@ export async function executeTool(
           type: d.type,
           fileName: d.fileName,
           status: d.status,
+          hasFile: hasDocumentBlob(d),
+          contentType: d.contentType,
+          fileSize: d.fileSize,
         })),
       };
       break;
@@ -277,7 +310,7 @@ export async function executeTool(
     }
 
     case 'create_application': {
-      const benefit = CURATED_BENEFITS.find(b => b.id === args.benefitId);
+      const benefit = await getBenefitById(args.benefitId);
       if (!benefit) {
         result = { error: 'Benefit not found.' };
         break;

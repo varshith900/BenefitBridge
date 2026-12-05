@@ -1,28 +1,80 @@
 import { useState, useEffect } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { updateUserProfile } from '../services/userService';
-import { Bot, MapPin, IndianRupee, Briefcase, GraduationCap, ArrowRight } from 'lucide-react';
-import { motion } from 'framer-motion';
+import {
+  AREA_TYPES,
+  EDUCATION_LEVELS,
+  GENDERS,
+  INDIAN_STATES_AND_UTS,
+  INSTITUTION_TYPES,
+  INTEREST_CATEGORIES,
+  MARITAL_STATUSES,
+  PRIMARY_ROLES,
+  SOCIAL_CATEGORIES,
+  deriveEmploymentStatus,
+} from '../lib/profileUtils';
+import type { BenefitInterestCategory } from '../types/user';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  GraduationCap,
+  IndianRupee,
+  MapPin,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+const STEPS = [
+  { id: 1, title: 'Basic & Location', subtitle: 'Identity & residency', icon: MapPin },
+  { id: 2, title: 'Category & Income', subtitle: 'Financial & social status', icon: IndianRupee },
+  { id: 3, title: 'Role & Interests', subtitle: 'Education, livelihood & goals', icon: GraduationCap },
+];
 
 export function Onboarding() {
-    
-
-  
-const { user, isOnboarded } = useAuth();
+  const { user, userProfile, isOnboarded } = useAuth();
   const navigate = useNavigate();
+  const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  
-  const [formData, setFormData] = useState({
-    displayName: '',
-    state: '',
-    annualIncome: '',
-    educationLevel: '',
-    employmentStatus: ''
-  });
+
+  // Step 1
+  const [fullName, setFullName] = useState(userProfile?.fullName || userProfile?.displayName || '');
+  const [dateOfBirth, setDateOfBirth] = useState(userProfile?.dateOfBirth || '');
+  const [gender, setGender] = useState(userProfile?.gender || '');
+  const [state, setState] = useState(userProfile?.state || '');
+  const [areaType, setAreaType] = useState(userProfile?.areaType || userProfile?.ruralUrban || '');
+  const [maritalStatus, setMaritalStatus] = useState(userProfile?.maritalStatus || '');
+
+  // Step 2
+  const [category, setCategory] = useState(userProfile?.category || '');
+  const [annualIncome, setAnnualIncome] = useState(
+    userProfile?.annualIncome !== undefined ? String(userProfile.annualIncome) : ''
+  );
+  const [isBpl, setIsBpl] = useState(Boolean(userProfile?.isBpl));
+  const [isMinority, setIsMinority] = useState(Boolean(userProfile?.isMinority));
+  const [hasDisability, setHasDisability] = useState(Boolean(userProfile?.hasDisability));
+  const [disabilityPercentage, setDisabilityPercentage] = useState(
+    userProfile?.disabilityPercentage !== undefined ? String(userProfile.disabilityPercentage) : ''
+  );
+
+  // Step 3
+  const [primaryRole, setPrimaryRole] = useState(userProfile?.primaryRole || '');
+  const [educationLevel, setEducationLevel] = useState(userProfile?.educationLevel || '');
+  const [institutionType, setInstitutionType] = useState(userProfile?.institutionType || '');
+  const [lastExamPercentage, setLastExamPercentage] = useState(
+    userProfile?.lastExamPercentage !== undefined ? String(userProfile.lastExamPercentage) : ''
+  );
+  const [ownsAgriculturalLand, setOwnsAgriculturalLand] = useState(
+    Boolean(userProfile?.ownsAgriculturalLand)
+  );
+  const [interestedCategories, setInterestedCategories] = useState<BenefitInterestCategory[]>(
+    userProfile?.interestedCategories || []
+  );
 
   useEffect(() => {
     if (isOnboarded) {
@@ -30,209 +82,477 @@ const { user, isOnboarded } = useAuth();
     }
   }, [isOnboarded, navigate]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const toggleInterest = (cat: BenefitInterestCategory) => {
+    setInterestedCategories((prev) =>
+      prev.includes(cat) ? prev.filter((item) => item !== cat) : [...prev, cat]
+    );
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSkip = async () => {
     if (!user) return;
-    
     setLoading(true);
+    setError('');
     try {
       await updateUserProfile(user.uid, {
-        displayName: formData.displayName,
-        state: formData.state,
-        annualIncome: formData.annualIncome,
-        educationLevel: formData.educationLevel,
-        employmentStatus: formData.employmentStatus,
+        onboardingSkipped: true,
       });
-      // Force reload to update context
       window.location.href = '/dashboard';
-    } catch (err: any) {
-      setError('Failed to save profile. Please try again.');
+    } catch {
+      setError('Could not skip right now. Please try again.');
       setLoading(false);
     }
   };
 
+  const handleComplete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+
+    setLoading(true);
+    setError('');
+    try {
+      const parsedIncome = annualIncome.trim() !== '' ? Number(annualIncome) : undefined;
+      const parsedDisabilityPct =
+        hasDisability && disabilityPercentage.trim() !== ''
+          ? Number(disabilityPercentage)
+          : undefined;
+      const parsedExamPct =
+        lastExamPercentage.trim() !== '' ? Number(lastExamPercentage) : undefined;
+
+      await updateUserProfile(user.uid, {
+        displayName: fullName.trim() || user.displayName || null,
+        fullName: fullName.trim() || undefined,
+        dateOfBirth: dateOfBirth || undefined,
+        gender: gender || undefined,
+        state: state || undefined,
+        areaType: areaType || undefined,
+        ruralUrban: areaType || undefined,
+        maritalStatus: maritalStatus || undefined,
+        category: category || undefined,
+        annualIncome: Number.isFinite(parsedIncome) ? parsedIncome : undefined,
+        isBpl,
+        isMinority,
+        hasDisability,
+        disabilityPercentage: Number.isFinite(parsedDisabilityPct) ? parsedDisabilityPct : undefined,
+        primaryRole: primaryRole || undefined,
+        employmentStatus: deriveEmploymentStatus(primaryRole, userProfile?.employmentStatus),
+        educationLevel: educationLevel || undefined,
+        institutionType: institutionType || undefined,
+        lastExamPercentage: Number.isFinite(parsedExamPct) ? parsedExamPct : undefined,
+        ownsAgriculturalLand,
+        interestedCategories,
+        onboardingCompleted: true,
+        onboardingSkipped: false,
+      });
+      window.location.href = '/dashboard';
+    } catch {
+      setError('Failed to save your eligibility profile. Please try again.');
+      setLoading(false);
+    }
+  };
+
+  const selectClassName =
+    'flex h-11 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-colors';
+  const labelClassName =
+    'block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5';
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden font-sans">
-      <div className="absolute inset-0 bg-mesh opacity-30" />
-      
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="sm:mx-auto sm:w-full sm:max-w-xl relative z-10"
-      >
-        <div className="bg-white dark:bg-slate-900 py-10 px-6 shadow-xl rounded-3xl border border-slate-200 dark:border-slate-800 sm:px-12">
-          
-          <div className="flex flex-col items-center mb-8">
-            <div className="bg-emerald-600 p-3 rounded-2xl shadow-lg dark:shadow-none shadow-emerald-500/20 mb-4">
-              <Bot className="w-8 h-8 text-white" />
-            </div>
-            <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white text-center tracking-tight">Complete your profile</h2>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 text-center max-w-sm">
-              Your agent uses this data to deterministically calculate your eligibility for government schemes.</p>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 relative overflow-hidden font-sans">
+      <div className="absolute inset-0 bg-mesh opacity-30 pointer-events-none" />
+
+      <div className="sm:mx-auto sm:w-full sm:max-w-2xl relative z-10">
+        <div className="flex items-center justify-between mb-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-mono">
+            <Sparkles className="h-3.5 w-3.5" />
+            ELIGIBILITY PROFILE SETUP
           </div>
+          <button
+            type="button"
+            onClick={handleSkip}
+            disabled={loading}
+            className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 underline underline-offset-4 transition-colors"
+          >
+            Skip for now (complete later in Profile)
+          </button>
+        </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {error && (
-              <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl text-center">
-                {error}
-              </div>
-            )}
-            
-            <Input 
-              label="Full Name" 
-              name="displayName" 
-              required 
-              placeholder="e.g. Ramesh Kumar"
-              value={formData.displayName} 
-              onChange={handleChange} 
-            />
+        <h1 className="font-serif text-3xl sm:text-4xl text-slate-900 dark:text-white tracking-tight">
+          Tailor your benefit matches
+        </h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+          Accurate profile details ensure you only see scholarships, schemes, and loans you truly qualify for.
+        </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">State</label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <MapPin className="h-4 w-4 text-slate-400" />
-                  </div>
-                  <select 
-                    name="state" 
-                    required 
-                    value={formData.state} 
-                    onChange={handleChange}
-                    className="block w-full pl-10 pr-3 py-3 border border-slate-300 dark:border-slate-700 rounded-xl hover:border-emerald-400 focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm bg-white dark:bg-slate-900 dark:text-white shadow-sm dark:shadow-none appearance-none transition-colors"
+        {/* Stepper */}
+        <div className="mt-6 grid grid-cols-3 gap-3">
+          {STEPS.map((s) => {
+            const isActive = step === s.id;
+            const isDone = step > s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setStep(s.id)}
+                className={`text-left p-3 rounded-xl border transition-all ${
+                  isActive
+                    ? 'bg-white dark:bg-slate-900 border-blue-500 shadow-sm'
+                    : isDone
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800'
+                      : 'bg-white/60 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 opacity-75'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-mono ${
+                      isDone
+                        ? 'bg-emerald-600 text-white'
+                        : isActive
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                    }`}
                   >
-                    <option value="">Select State / UT</option>
-                    <optgroup label="States">
-                      <option value="Andhra Pradesh">Andhra Pradesh</option>
-                      <option value="Arunachal Pradesh">Arunachal Pradesh</option>
-                      <option value="Assam">Assam</option>
-                      <option value="Bihar">Bihar</option>
-                      <option value="Chhattisgarh">Chhattisgarh</option>
-                      <option value="Goa">Goa</option>
-                      <option value="Gujarat">Gujarat</option>
-                      <option value="Haryana">Haryana</option>
-                      <option value="Himachal Pradesh">Himachal Pradesh</option>
-                      <option value="Jharkhand">Jharkhand</option>
-                      <option value="Karnataka">Karnataka</option>
-                      <option value="Kerala">Kerala</option>
-                      <option value="Madhya Pradesh">Madhya Pradesh</option>
-                      <option value="Maharashtra">Maharashtra</option>
-                      <option value="Manipur">Manipur</option>
-                      <option value="Meghalaya">Meghalaya</option>
-                      <option value="Mizoram">Mizoram</option>
-                      <option value="Nagaland">Nagaland</option>
-                      <option value="Odisha">Odisha</option>
-                      <option value="Punjab">Punjab</option>
-                      <option value="Rajasthan">Rajasthan</option>
-                      <option value="Sikkim">Sikkim</option>
-                      <option value="Tamil Nadu">Tamil Nadu</option>
-                      <option value="Telangana">Telangana</option>
-                      <option value="Tripura">Tripura</option>
-                      <option value="Uttar Pradesh">Uttar Pradesh</option>
-                      <option value="Uttarakhand">Uttarakhand</option>
-                      <option value="West Bengal">West Bengal</option>
-                    </optgroup>
-                    <optgroup label="Union Territories">
-                      <option value="Andaman and Nicobar Islands">Andaman and Nicobar Islands</option>
-                      <option value="Chandigarh">Chandigarh</option>
-                      <option value="Dadra and Nagar Haveli and Daman and Diu">Dadra and Nagar Haveli and Daman and Diu</option>
-                      <option value="Delhi">Delhi</option>
-                      <option value="Jammu and Kashmir">Jammu and Kashmir</option>
-                      <option value="Ladakh">Ladakh</option>
-                      <option value="Lakshadweep">Lakshadweep</option>
-                      <option value="Puducherry">Puducherry</option>
-                    </optgroup>
-                  </select>
+                    {isDone ? <Check className="h-3.5 w-3.5" /> : s.id}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    {s.title}
+                  </span>
                 </div>
-              </div>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate pl-8">
+                  {s.subtitle}
+                </p>
+              </button>
+            );
+          })}
+        </div>
 
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Annual Income</label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <IndianRupee className="h-4 w-4 text-slate-400" />
-                  </div>
-                  <select 
-                    name="annualIncome" 
-                    required 
-                    value={formData.annualIncome} 
-                    onChange={handleChange}
-                    className="block w-full pl-10 pr-3 py-3 border border-slate-300 dark:border-slate-700 rounded-xl hover:border-emerald-400 focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm bg-white dark:bg-slate-900 dark:text-white shadow-sm dark:shadow-none appearance-none transition-colors"
-                  >
-                    <option value="">Select Income Range</option>
-                    <option value="0-250000">₹0 - ₹2,50,000</option>
-                    <option value="250001-500000">₹2,50,001 - ₹5,00,000</option>
-                    <option value="500001-800000">₹5,00,001 - ₹8,00,000</option>
-                    <option value="800001+">Above ₹8,00,000</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Education Level</label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <GraduationCap className="h-4 w-4 text-slate-400" />
-                  </div>
-                  <select 
-                    name="educationLevel" 
-                    required 
-                    value={formData.educationLevel} 
-                    onChange={handleChange}
-                    className="block w-full pl-10 pr-3 py-3 border border-slate-300 dark:border-slate-700 rounded-xl hover:border-emerald-400 focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm bg-white dark:bg-slate-900 dark:text-white shadow-sm dark:shadow-none appearance-none transition-colors"
-                  >
-                    <option value="">Select Education</option>
-                    <option value="Illiterate">Illiterate (Not Studied)</option>
-                    <option value="Primary">Primary Education (1st - 5th)</option>
-                    <option value="Middle">Middle School (6th - 8th)</option>
-                    <option value="10th">10th Pass (High School)</option>
-                    <option value="12th">12th Pass (Intermediate)</option>
-                    <option value="Undergraduate">Undergraduate Student</option>
-                    <option value="Graduate">Graduate</option>
-                    <option value="Postgraduate">Postgraduate / Above</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Employment Status</label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Briefcase className="h-4 w-4 text-slate-400" />
-                  </div>
-                  <select 
-                    name="employmentStatus" 
-                    required 
-                    value={formData.employmentStatus} 
-                    onChange={handleChange}
-                    className="block w-full pl-10 pr-3 py-3 border border-slate-300 dark:border-slate-700 rounded-xl hover:border-emerald-400 focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm bg-white dark:bg-slate-900 dark:text-white shadow-sm dark:shadow-none appearance-none transition-colors"
-                  >
-                    <option value="">Select Status</option>
-                    <option value="Student">Student</option>
-                    <option value="Unemployed">Unemployed</option>
-                    <option value="Employed">Employed</option>
-                    <option value="Self-Employed">Self-Employed</option>
-                  </select>
-                </div>
-              </div>
+        {/* Form Card */}
+        <div className="mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-6 sm:p-8">
+          {error && (
+            <div className="mb-5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-3 text-sm text-red-700 dark:text-red-300">
+              {error}
             </div>
+          )}
 
-            <div className="pt-4">
-              <Button type="submit" className="w-full py-6 text-base rounded-xl shadow-lg dark:shadow-none shadow-emerald-500/20 group" isLoading={loading}>
-                Complete Setup<ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+          <form onSubmit={handleComplete}>
+            <AnimatePresence mode="wait">
+              {step === 1 && (
+                <motion.div
+                  key="step-1"
+                  initial={{ opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -12 }}
+                  transition={{ duration: 0.18 }}
+                  className="space-y-4"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelClassName}>Full Name</label>
+                      <Input
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Aarav Sharma"
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClassName}>Date of Birth</label>
+                      <Input
+                        type="date"
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelClassName}>Gender</label>
+                      <select
+                        value={gender}
+                        onChange={(e) => setGender(e.target.value)}
+                        className={selectClassName}
+                      >
+                        <option value="">Select gender</option>
+                        {GENDERS.map((g) => (
+                          <option key={g} value={g}>
+                            {g}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClassName}>State / Union Territory</label>
+                      <select
+                        value={state}
+                        onChange={(e) => setState(e.target.value)}
+                        className={selectClassName}
+                      >
+                        <option value="">Select state / UT</option>
+                        {INDIAN_STATES_AND_UTS.map((s) => (
+                          <option key={s.code} value={s.code}>
+                            {s.name} ({s.code})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelClassName}>Area Type</label>
+                      <select
+                        value={areaType}
+                        onChange={(e) => setAreaType(e.target.value)}
+                        className={selectClassName}
+                      >
+                        <option value="">Select area type</option>
+                        {AREA_TYPES.map((a) => (
+                          <option key={a} value={a}>
+                            {a}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClassName}>Marital Status</label>
+                      <select
+                        value={maritalStatus}
+                        onChange={(e) => setMaritalStatus(e.target.value)}
+                        className={selectClassName}
+                      >
+                        <option value="">Select marital status</option>
+                        {MARITAL_STATUSES.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              {step === 2 && (
+                <motion.div
+                  key="step-2"
+                  initial={{ opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -12 }}
+                  transition={{ duration: 0.18 }}
+                  className="space-y-4"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelClassName}>Social Category</label>
+                      <select
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value)}
+                        className={selectClassName}
+                      >
+                        <option value="">Select category</option>
+                        {SOCIAL_CATEGORIES.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClassName}>Annual Family Income (INR)</label>
+                      <Input
+                        type="number"
+                        min={0}
+                        step={1000}
+                        value={annualIncome}
+                        onChange={(e) => setAnnualIncome(e.target.value)}
+                        placeholder="e.g. 240000"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                    <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <input
+                        type="checkbox"
+                        checked={isBpl}
+                        onChange={(e) => setIsBpl(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span className="text-sm text-slate-700 dark:text-slate-300">BPL Card Holder</span>
+                    </label>
+
+                    <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <input
+                        type="checkbox"
+                        checked={isMinority}
+                        onChange={(e) => setIsMinority(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span className="text-sm text-slate-700 dark:text-slate-300">Minority Community</span>
+                    </label>
+
+                    <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <input
+                        type="checkbox"
+                        checked={hasDisability}
+                        onChange={(e) => setHasDisability(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span className="text-sm text-slate-700 dark:text-slate-300">Person with Disability</span>
+                    </label>
+                  </div>
+
+                  {hasDisability && (
+                    <div className="max-w-xs">
+                      <label className={labelClassName}>Disability Percentage (%)</label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={disabilityPercentage}
+                        onChange={(e) => setDisabilityPercentage(e.target.value)}
+                        placeholder="e.g. 40"
+                      />
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
+              {step === 3 && (
+                <motion.div
+                  key="step-3"
+                  initial={{ opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -12 }}
+                  transition={{ duration: 0.18 }}
+                  className="space-y-4"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelClassName}>Primary Role / Occupation</label>
+                      <select
+                        value={primaryRole}
+                        onChange={(e) => setPrimaryRole(e.target.value)}
+                        className={selectClassName}
+                      >
+                        <option value="">Select primary role</option>
+                        {PRIMARY_ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClassName}>Highest / Current Education</label>
+                      <select
+                        value={educationLevel}
+                        onChange={(e) => setEducationLevel(e.target.value)}
+                        className={selectClassName}
+                      >
+                        <option value="">Select education level</option>
+                        {EDUCATION_LEVELS.map((lvl) => (
+                          <option key={lvl} value={lvl}>
+                            {lvl}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelClassName}>Institution Type</label>
+                      <select
+                        value={institutionType}
+                        onChange={(e) => setInstitutionType(e.target.value)}
+                        className={selectClassName}
+                      >
+                        <option value="">Select institution type</option>
+                        {INSTITUTION_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClassName}>Last Exam Percentage (%)</label>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.1}
+                        value={lastExamPercentage}
+                        onChange={(e) => setLastExamPercentage(e.target.value)}
+                        placeholder="e.g. 78.5"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <input
+                      type="checkbox"
+                      checked={ownsAgriculturalLand}
+                      onChange={(e) => setOwnsAgriculturalLand(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="text-sm text-slate-700 dark:text-slate-300">
+                      Family owns agricultural land
+                    </span>
+                  </label>
+
+                  <div>
+                    <label className={labelClassName}>Interested Benefit Categories</label>
+                    <div className="flex flex-wrap gap-2">
+                      {INTEREST_CATEGORIES.map((cat) => {
+                        const selected = interestedCategories.includes(cat);
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => toggleInterest(cat)}
+                            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                              selected
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400'
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Footer Navigation */}
+            <div className="mt-8 pt-5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStep((s) => Math.max(1, s - 1))}
+                disabled={step === 1 || loading}
+              >
+                <ArrowLeft className="h-4 w-4 mr-1.5" />
+                Back
               </Button>
-              <p className="text-xs text-center text-slate-400 mt-4">
-                You can change these details later or use Magic Autofill with your documents.</p>
+
+              {step < 3 ? (
+                <Button type="button" onClick={() => setStep((s) => Math.min(3, s + 1))}>
+                  Next Step
+                  <ArrowRight className="h-4 w-4 ml-1.5" />
+                </Button>
+              ) : (
+                <Button type="submit" disabled={loading}>
+                  {loading ? 'Saving Profile...' : 'Complete Setup & Find Benefits'}
+                  <ShieldCheck className="h-4 w-4 ml-1.5" />
+                </Button>
+              )}
             </div>
           </form>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }
-
-

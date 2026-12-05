@@ -1,5 +1,6 @@
-import type { Benefit, EligibilityResult } from '../types/benefit';
-import { evaluateAllBenefits } from './eligibilityEngine';
+import type { Benefit, BenefitsCatalogResult, EligibilityResult } from '../types/benefit';
+import { getBenefitsCatalog } from './benefitService';
+import { evaluateAllBenefitsWithCatalog } from './eligibilityEngine';
 import { getUserProfile } from './userService';
 
 // ─── Ranked Opportunity Model ────────────────────────────────────────────────
@@ -135,11 +136,39 @@ export function rankOpportunities(
 
 // ─── Convenience async helpers ────────────────────────────────────────────────
 
-export async function getRankedBenefits(uid: string): Promise<RankedOpportunity[]> {
+export interface RankedBenefitsResult {
+  opportunities: RankedOpportunity[];
+  catalog: BenefitsCatalogResult;
+  profileMissing: boolean;
+}
+
+export async function getRankedBenefitsWithStatus(
+  uid: string,
+  options?: { forceRefresh?: boolean },
+): Promise<RankedBenefitsResult> {
   const profile = await getUserProfile(uid);
-  if (!profile) return [];
-  const evaluated = await evaluateAllBenefits(uid, profile);
-  return rankOpportunities(evaluated);
+  if (!profile) {
+    const catalog = await getBenefitsCatalog({ forceRefresh: options?.forceRefresh });
+    return {
+      opportunities: [],
+      catalog,
+      profileMissing: true,
+    };
+  }
+  const { evaluations, catalog } = await evaluateAllBenefitsWithCatalog(uid, profile, options);
+  return {
+    opportunities: rankOpportunities(evaluations),
+    catalog,
+    profileMissing: false,
+  };
+}
+
+export async function getRankedBenefits(
+  uid: string,
+  options?: { forceRefresh?: boolean },
+): Promise<RankedOpportunity[]> {
+  const { opportunities } = await getRankedBenefitsWithStatus(uid, options);
+  return opportunities;
 }
 
 export async function getTopPriorityAction(uid: string): Promise<RankedOpportunity | null> {

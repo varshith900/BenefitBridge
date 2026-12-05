@@ -1,6 +1,6 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { Layout } from '../components/Layout';
 import { getUserTasks, updateTaskStatus } from '../services/taskService';
 import type { Task, TaskActionType } from '../types/task';
@@ -43,12 +43,14 @@ const ACTION_LABELS: Record<TaskActionType, string> = {
 function TaskCard({
   task,
   index,
+  now,
   onComplete,
   onDismiss,
   onNavigate,
 }: {
   task: Task;
   index: number;
+  now: number;
   onComplete: (id: string) => void;
   onDismiss: (id: string) => void;
   onNavigate: (task: Task) => void;
@@ -60,7 +62,7 @@ const [completing, setCompleting] = useState(false);
   const isDone = task.status === 'COMPLETED' || task.status === 'CANCELLED';
 
   const daysUntilDue = task.dueDate
-    ? Math.ceil((task.dueDate - Date.now()) / (1000 * 60 * 60 * 24))
+    ? Math.ceil((task.dueDate - now) / (1000 * 60 * 60 * 24))
     : null;
   const isOverdue = daysUntilDue !== null && daysUntilDue < 0;
   const isUrgent  = daysUntilDue !== null && daysUntilDue <= 3;
@@ -196,16 +198,31 @@ const { user } = useAuth();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'PENDING' | 'COMPLETED' | 'ALL'>('PENDING');
+  const [now, setNow] = useState(() => Date.now());
 
-  const load = useCallback(async () => {
+  const load = async () => {
     if (!user) return;
     setLoading(true);
     const all = await getUserTasks(user.uid);
     setTasks(all);
+    setNow(Date.now());
     setLoading(false);
-  }, [user]);
+  };
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    getUserTasks(user.uid).then(all => {
+      if (active) {
+        setTasks(all);
+        setNow(Date.now());
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const handleComplete = async (taskId: string) => {
     await updateTaskStatus(taskId, 'COMPLETED');
@@ -320,6 +337,7 @@ const { user } = useAuth();
                   key={task.id}
                   task={task}
                   index={i}
+                  now={now}
                   onComplete={handleComplete}
                   onDismiss={handleDismiss}
                   onNavigate={handleNavigate}

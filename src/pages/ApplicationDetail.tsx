@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { Layout } from '../components/Layout';
 import { Button } from '../components/ui/Button';
 import {
@@ -85,8 +85,22 @@ export function ApplicationDetail() {
   }, [applicationId]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (!applicationId) return;
+    let active = true;
+    Promise.all([
+      getApplication(applicationId),
+      getTasksForApplication(applicationId),
+    ]).then(([appData, taskList]) => {
+      if (active) {
+        setApp(appData);
+        setTasks(taskList);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [applicationId]);
 
   const syncDocs = async () => {
     if (!app || !user) return;

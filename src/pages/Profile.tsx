@@ -1,424 +1,838 @@
 import React, { useEffect, useState } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import {
+  EmailAuthProvider,
+  GoogleAuthProvider,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  signOut,
+} from 'firebase/auth';
+import { auth } from '../lib/firebase';
+import { useAuth } from '../hooks/useAuth';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
-import { getUserProfile, updateUserProfile } from '../services/userService';
+import {
+  deleteUserAccountPermanently,
+  getUserProfile,
+  updateUserProfile,
+} from '../services/userService';
 import { getUserDocuments } from '../services/documentService';
-import type { UserProfile } from '../types/user';
+import type { BenefitInterestCategory, UserProfile } from '../types/user';
 import type { DocumentMetadata } from '../types/document';
-import { 
-  Loader2, User, Save, MapPin, GraduationCap, 
-  IndianRupee, Calendar, FileText, CheckCircle2, XCircle, ChevronDown, ChevronUp
+import {
+  AREA_TYPES,
+  EDUCATION_LEVELS,
+  GENDERS,
+  INDIAN_STATES_AND_UTS,
+  INSTITUTION_TYPES,
+  INTEREST_CATEGORIES,
+  MARITAL_STATUSES,
+  PRIMARY_ROLES,
+  SOCIAL_CATEGORIES,
+  calculateProfileCompleteness,
+  deriveEmploymentStatus,
+} from '../lib/profileUtils';
+import {
+  Loader2,
+  User,
+  Save,
+  MapPin,
+  GraduationCap,
+  IndianRupee,
+  FileText,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  Trash2,
+  AlertTriangle,
+  X,
 } from 'lucide-react';
 import { Layout } from '../components/Layout';
-import { motion, AnimatePresence } from 'framer-motion';
-
-
-// Helper to calculate profile completeness
-function calculateCompleteness(profile: UserProfile | null) {
-  if (!profile) return { score: 0, missing: [], present: [] };
-  
-  const requiredFields = [
-    { key: 'displayName', label: 'Full Name' },
-    { key: 'dateOfBirth', label: 'Date of Birth' },
-    { key: 'gender', label: 'Gender' },
-    { key: 'state', label: 'State' },
-    { key: 'district', label: 'District' },
-    { key: 'educationLevel', label: 'Education Level' },
-    { key: 'annualIncome', label: 'Annual Income' },
-    { key: 'employmentStatus', label: 'Employment Status' },
-    { key: 'category', label: 'Social Category' },
-  ];
-
-  const present = requiredFields.filter(f => !!(profile as any)[f.key]);
-  const missing = requiredFields.filter(f => !(profile as any)[f.key]);
-  const score = Math.round((present.length / requiredFields.length) * 100);
-
-  return { score, missing, present };
-}
 
 export function Profile() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [documents, setDocuments] = useState<DocumentMetadata[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
-  
-  // Accordion state
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    personal: true,
-    education: false,
-    financial: false,
-    location: false,
-    social: false,
-  });
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const toggleSection = (section: string) => {
-    setOpenSections(prev => ({ ...prev, [section]: !prev[section] }));
-  };
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [needsReauth, setNeedsReauth] = useState(false);
+  const [reauthPassword, setReauthPassword] = useState('');
 
   useEffect(() => {
-    async function loadData() {
-      if (user) {
-        const [profileData, docsData] = await Promise.all([
+    async function load() {
+      if (!user) return;
+      try {
+        const [p, docs] = await Promise.all([
           getUserProfile(user.uid),
-          getUserDocuments(user.uid)
+          getUserDocuments(user.uid),
         ]);
-        setProfile(profileData);
-        setDocuments(docsData);
+        if (p) {
+          setProfile(p);
+        } else {
+          setProfile({
+            uid: user.uid,
+            email: user.email,
+            displayName: user.displayName,
+            fullName: user.displayName || '',
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          });
+        }
+        setDocuments(docs);
+      } catch (err) {
+        console.error('Error loading profile:', err);
+      } finally {
         setLoading(false);
       }
     }
-    loadData();
+    load();
   }, [user]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    if (!profile) return;
-    setProfile({ ...profile, [e.target.name]: e.target.value });
+  const handleFieldChange = <K extends keyof UserProfile>(field: K, value: UserProfile[K]) => {
+    setProfile((prev) => (prev ? { ...prev, [field]: value } : null));
+  };
+
+  const toggleInterest = (cat: BenefitInterestCategory) => {
+    setProfile((prev) => {
+      if (!prev) return null;
+      const current = prev.interestedCategories || [];
+      const next = current.includes(cat)
+        ? current.filter((item) => item !== cat)
+        : [...current, cat];
+      return { ...prev, interestedCategories: next };
+    });
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !profile) return;
     setSaving(true);
-    setMessage('');
+    setMessage(null);
     try {
-      await updateUserProfile(user.uid, profile);
-      setMessage('Profile updated successfully.');
-    } catch (error) {
-      console.error(error);
-      setMessage('Failed to update profile.');
+      const updatedPayload: Partial<UserProfile> = {
+        ...profile,
+        displayName: profile.fullName || profile.displayName || null,
+        ruralUrban: profile.areaType || profile.ruralUrban,
+        employmentStatus: deriveEmploymentStatus(profile.primaryRole, profile.employmentStatus),
+        onboardingCompleted: true,
+      };
+      await updateUserProfile(user.uid, updatedPayload);
+      setMessage({ type: 'success', text: 'Profile saved. Eligibility matches are now updated.' });
+    } catch (err) {
+      console.error('Error saving profile:', err);
+      setMessage({ type: 'error', text: 'Failed to save profile. Please try again.' });
     } finally {
       setSaving(false);
-      setTimeout(() => setMessage(''), 3000);
     }
   };
 
   if (loading) {
     return (
       <Layout>
-        <div className="h-full flex items-center justify-center">
-          <Loader2 className="w-8 h-8 animate-spin text-emerald-600" />
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
         </div>
       </Layout>
     );
   }
 
-  const { score, missing, present } = calculateCompleteness(profile);
+  const completeness = calculateProfileCompleteness(profile);
 
-  const docCounts = {
-    identity: documents.filter(d => ['AADHAAR', 'PAN', 'VOTER_ID'].includes(d.type)).length,
-    income: documents.filter(d => ['INCOME_CERTIFICATE', 'ITR', 'SALARY_SLIP'].includes(d.type)).length,
-    education: documents.filter(d => ['MARKSHEET_10', 'MARKSHEET_12', 'DEGREE_CERTIFICATE'].includes(d.type)).length,
-    certificates: documents.filter(d => ['CASTE_CERTIFICATE', 'DOMICILE_CERTIFICATE', 'DISABILITY_CERTIFICATE'].includes(d.type)).length,
-  };
+  const selectClassName =
+    'flex h-10 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500';
+  const labelClassName =
+    'block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5';
 
   return (
     <Layout>
-      <div className="w-full pb-12">
-        <div className="flex flex-col lg:flex-row gap-6 mb-8">
-          
-          {/* Main Form Container */}
-          <div className="flex-1 bg-white dark:bg-slate-900 rounded-3xl shadow-sm dark:shadow-none border border-slate-200 dark:border-slate-800 overflow-hidden relative">
-            <div className="h-32 bg-gradient-to-r from-emerald-600 to-teal-500 relative">
-               <div className="absolute inset-0 bg-mesh mix-blend-overlay opacity-30" />
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 font-sans">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+          <div>
+            <h1 className="font-serif text-3xl text-slate-900 dark:text-white tracking-tight">
+              Eligibility Profile
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+              Every field here powers strict, deterministic matching across Dashboard, Opportunities, and AI Case Manager.
+            </p>
+          </div>
+          <Button onClick={handleSave} disabled={saving}>
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4 mr-2" />
+                Save Changes
+              </>
+            )}
+          </Button>
+        </div>
+
+        {message && (
+          <div
+            className={`mb-6 rounded-xl p-4 flex items-center gap-3 border ${
+              message.type === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200'
+            }`}
+          >
+            {message.type === 'success' ? (
+              <CheckCircle2 className="h-5 w-5 shrink-0" />
+            ) : (
+              <AlertCircle className="h-5 w-5 shrink-0" />
+            )}
+            <span className="text-sm font-medium">{message.text}</span>
+          </div>
+        )}
+
+        {/* Profile Completeness Card */}
+        <div className="mb-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-blue-600" />
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Profile Completeness
+                </h2>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                {completeness.completedCount} of {completeness.totalCount} core eligibility fields completed
+              </p>
             </div>
-            
-            <div className="px-8 pb-8 relative">
-              <div className="flex justify-between items-end -mt-12 mb-8">
-                <div className="w-24 h-24 bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-1 flex items-center justify-center border border-slate-100 dark:border-slate-800/50 relative z-10">
-                   <div className="w-full h-full bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600 text-3xl font-black">
-                     {profile?.displayName?.charAt(0).toUpperCase() || 'U'}
-                   </div>
-                </div>
-                <Button onClick={handleSave} isLoading={saving} className="shadow-md dark:shadow-none rounded-xl">
-                   <Save className="w-4 h-4 mr-2" /> Save Profile</Button>
-              </div>
-              
-              <div className="mb-8">
-                <h1 className="text-3xl font-bold text-slate-900 dark:text-white font-heading">{profile?.displayName || 'Your Profile'}</h1>
-                <p className="text-slate-500 dark:text-slate-400">{profile?.email}</p>
-              </div>
-              
-              <AnimatePresence>
-                {message && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    className={`p-4 rounded-xl mb-8 font-medium text-sm flex items-center gap-2 ${message.includes('success') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}
-                  >
-                    {message.includes('success') ? <CheckCircle2 className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
-                    {message}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <form onSubmit={handleSave} className="space-y-4">
-                
-                {/* PERSONAL INFORMATION */}
-                <div className="bg-slate-50 dark:bg-slate-950/50 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-                  <button type="button" onClick={() => toggleSection('personal')} className="w-full p-5 flex items-center justify-between bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <User className="w-4 h-4 text-emerald-500" /> Personal Information
-                    </h3>
-                    {openSections.personal ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-                  </button>
-                  <AnimatePresence>
-                    {openSections.personal && (
-                      <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
-                        <div className="p-5 pt-2 grid grid-cols-1 md:grid-cols-2 gap-5">
-                          <Input label="Full Name" name="displayName" value={profile?.displayName || ''} onChange={handleChange} />
-                          
-                          <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">Date of Birth</label>
-                            <div className="relative">
-                              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><Calendar className="h-4 w-4 text-slate-400" /></div>
-                              <input type="date" name="dateOfBirth" value={profile?.dateOfBirth || ''} onChange={handleChange} className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm bg-white dark:bg-slate-900 dark:text-white shadow-sm dark:shadow-none" />
-                            </div>
-                          </div>
-                          
-                          <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">Gender</label>
-                            <select name="gender" value={profile?.gender || ''} onChange={handleChange} className="block w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-emerald-500 sm:text-sm bg-white dark:bg-slate-900 dark:text-white">
-                              <option value="">Select Gender</option>
-                              <option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option>
-                            </select>
-                          </div>
-
-                          <Input label="Contact Number" name="contactNumber" value={profile?.contactNumber || ''} onChange={handleChange} placeholder="+91" />
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                {/* EDUCATION */}
-                <div className="bg-slate-50 dark:bg-slate-950/50 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-                  <button type="button" onClick={() => toggleSection('education')} className="w-full p-5 flex items-center justify-between bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <GraduationCap className="w-4 h-4 text-emerald-500" /> Education
-                    </h3>
-                    {openSections.education ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-                  </button>
-                  <AnimatePresence>
-                    {openSections.education && (
-                      <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
-                        <div className="p-5 pt-2 grid grid-cols-1 md:grid-cols-2 gap-5">
-                          <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">Education Level</label>
-                            <select name="educationLevel" value={profile?.educationLevel || ''} onChange={handleChange} className="block w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white">
-                              <option value="">Select Level</option>
-                              <option value="Illiterate">Illiterate (Not Studied)</option>
-                              <option value="Primary">Primary Education (1st - 5th)</option>
-                              <option value="Middle">Middle School (6th - 8th)</option>
-                              <option value="10th">10th Pass (High School)</option>
-                              <option value="12th">12th Pass (Intermediate)</option>
-                              <option value="Undergraduate">Undergraduate Student</option>
-                              <option value="Graduate">Graduate</option>
-                              <option value="Postgraduate">Postgraduate / Above</option>
-                            </select>
-                          </div>
-                          <Input label="Institution Name" name="institution" value={profile?.institution || ''} onChange={handleChange} placeholder="e.g. Delhi University" />
-                          <Input label="Course / Stream" name="course" value={profile?.course || ''} onChange={handleChange} placeholder="e.g. B.Tech Computer Science" />
-                          <Input label="Academic Performance" name="academicPerformance" value={profile?.academicPerformance || ''} onChange={handleChange} placeholder="e.g. 85% or 8.5 CGPA" />
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                {/* FAMILY & FINANCIAL */}
-                <div className="bg-slate-50 dark:bg-slate-950/50 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-                  <button type="button" onClick={() => toggleSection('financial')} className="w-full p-5 flex items-center justify-between bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <IndianRupee className="w-4 h-4 text-emerald-500" /> Family & Financial
-                    </h3>
-                    {openSections.financial ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-                  </button>
-                  <AnimatePresence>
-                    {openSections.financial && (
-                      <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
-                        <div className="p-5 pt-2 grid grid-cols-1 md:grid-cols-2 gap-5">
-                          <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">Annual Family Income</label>
-                            <select name="annualIncome" value={profile?.annualIncome || ''} onChange={handleChange} className="block w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white">
-                              <option value="">Select Income Bracket</option>
-                              <option value="0-250000">₹0 - ₹2,50,000</option>
-                              <option value="250001-500000">₹2,50,001 - ₹5,00,000</option>
-                              <option value="500001-800000">₹5,00,001 - ₹8,00,000</option>
-                              <option value="800001+">Above ₹8,00,000</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">Employment Status</label>
-                            <select name="employmentStatus" value={profile?.employmentStatus || ''} onChange={handleChange} className="block w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white">
-                              <option value="">Select Status</option>
-                              <option value="Student">Student</option><option value="Unemployed">Unemployed</option><option value="Employed">Employed</option><option value="Self-Employed">Self-Employed</option>
-                            </select>
-                          </div>
-                          <Input label="Income Source" name="incomeSource" value={profile?.incomeSource || ''} onChange={handleChange} placeholder="e.g. Agriculture, Salary" />
-                          <Input label="Parent/Guardian Occupation" name="parentGuardianOccupation" value={profile?.parentGuardianOccupation || ''} onChange={handleChange} />
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                {/* LOCATION & SOCIAL */}
-                <div className="bg-slate-50 dark:bg-slate-950/50 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-                  <button type="button" onClick={() => toggleSection('location')} className="w-full p-5 flex items-center justify-between bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-emerald-500" /> Location & Social Category
-                    </h3>
-                    {openSections.location ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-                  </button>
-                  <AnimatePresence>
-                    {openSections.location && (
-                      <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
-                        <div className="p-5 pt-2 grid grid-cols-1 md:grid-cols-2 gap-5">
-                          <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">State</label>
-                            <select name="state" value={profile?.state || ''} onChange={handleChange} className="block w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white">
-                              <option value="">Select State / UT</option>
-                              <optgroup label="States">
-                                <option value="Andhra Pradesh">Andhra Pradesh</option>
-                                <option value="Arunachal Pradesh">Arunachal Pradesh</option>
-                                <option value="Assam">Assam</option>
-                                <option value="Bihar">Bihar</option>
-                                <option value="Chhattisgarh">Chhattisgarh</option>
-                                <option value="Goa">Goa</option>
-                                <option value="Gujarat">Gujarat</option>
-                                <option value="Haryana">Haryana</option>
-                                <option value="Himachal Pradesh">Himachal Pradesh</option>
-                                <option value="Jharkhand">Jharkhand</option>
-                                <option value="Karnataka">Karnataka</option>
-                                <option value="Kerala">Kerala</option>
-                                <option value="Madhya Pradesh">Madhya Pradesh</option>
-                                <option value="Maharashtra">Maharashtra</option>
-                                <option value="Manipur">Manipur</option>
-                                <option value="Meghalaya">Meghalaya</option>
-                                <option value="Mizoram">Mizoram</option>
-                                <option value="Nagaland">Nagaland</option>
-                                <option value="Odisha">Odisha</option>
-                                <option value="Punjab">Punjab</option>
-                                <option value="Rajasthan">Rajasthan</option>
-                                <option value="Sikkim">Sikkim</option>
-                                <option value="Tamil Nadu">Tamil Nadu</option>
-                                <option value="Telangana">Telangana</option>
-                                <option value="Tripura">Tripura</option>
-                                <option value="Uttar Pradesh">Uttar Pradesh</option>
-                                <option value="Uttarakhand">Uttarakhand</option>
-                                <option value="West Bengal">West Bengal</option>
-                              </optgroup>
-                              <optgroup label="Union Territories">
-                                <option value="Andaman and Nicobar Islands">Andaman and Nicobar Islands</option>
-                                <option value="Chandigarh">Chandigarh</option>
-                                <option value="Dadra and Nagar Haveli and Daman and Diu">Dadra and Nagar Haveli and Daman and Diu</option>
-                                <option value="Delhi">Delhi</option>
-                                <option value="Jammu and Kashmir">Jammu and Kashmir</option>
-                                <option value="Ladakh">Ladakh</option>
-                                <option value="Lakshadweep">Lakshadweep</option>
-                                <option value="Puducherry">Puducherry</option>
-                              </optgroup>
-                            </select>
-                          </div>
-                          <Input label="District" name="district" value={profile?.district || ''} onChange={handleChange} />
-                          <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">Social Category</label>
-                            <select name="category" value={profile?.category || ''} onChange={handleChange} className="block w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-white">
-                              <option value="">Select Category</option>
-                              <option value="General">General</option><option value="OBC">OBC</option><option value="SC">SC</option><option value="ST">ST</option>
-                            </select>
-                          </div>
-                          <Input label="Disability Status" name="disabilityStatus" value={profile?.disabilityStatus || ''} onChange={handleChange} placeholder="Optional" />
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-              </form>
+            <div className="font-mono text-2xl font-bold text-blue-600 dark:text-blue-400">
+              {completeness.percentage}%
             </div>
           </div>
-          
-          {/* Side Panel */}
-          <div className="w-full md:w-80 flex flex-col gap-6">
-            
-            {/* Completeness Card */}
-            <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm dark:shadow-none border border-slate-200 dark:border-slate-800 p-6">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-4 flex items-center justify-between">
-                Profile Completeness
-                <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">{score}%</span>
-              </h3>
-              
-              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2.5 mb-6 overflow-hidden">
-                <motion.div 
-                  initial={{ width: 0 }}
-                  animate={{ width: `${score}%` }}
-                  transition={{ duration: 1, ease: "easeOut" }}
-                  className="bg-emerald-500 h-2.5 rounded-full"
-                ></motion.div>
-              </div>
 
-              <div className="space-y-3">
-                {present.slice(0, 4).map(f => (
-                  <div key={f.key} className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                    <span className="truncate">{f.label}</span>
-                  </div>
-                ))}
-                {missing.slice(0, 4).map(f => (
-                  <div key={f.key} className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 font-medium">
-                    <XCircle className="w-4 h-4 text-amber-500 flex-shrink-0" />
-                    <span className="truncate">Missing {f.label}</span>
-                  </div>
+          <div className="mt-4 h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-blue-600 transition-all duration-300"
+              style={{ width: `${completeness.percentage}%` }}
+            />
+          </div>
+
+          {completeness.missingFields.length > 0 && (
+            <div className="mt-4">
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
+                Complete these fields to unlock more exact matches:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {completeness.missingFields.map((f) => (
+                  <span
+                    key={f.key}
+                    className="inline-flex items-center px-2.5 py-1 rounded-full text-xs bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                  >
+                    {f.label}
+                  </span>
                 ))}
               </div>
-              
-              {missing.length > 0 && (
-                <Button variant="outline" className="w-full mt-6 rounded-xl" onClick={() => {
-                  const firstMissing = missing[0];
-                  // Open relevant section based on missing key
-                  if (['displayName', 'dateOfBirth', 'gender', 'contactNumber'].includes(firstMissing.key)) setOpenSections(p => ({ ...p, personal: true }));
-                  if (['educationLevel', 'institution', 'academicPerformance'].includes(firstMissing.key)) setOpenSections(p => ({ ...p, education: true }));
-                  if (['annualIncome', 'employmentStatus'].includes(firstMissing.key)) setOpenSections(p => ({ ...p, financial: true }));
-                  if (['state', 'district', 'category'].includes(firstMissing.key)) setOpenSections(p => ({ ...p, location: true }));
-                }}>
-                  Complete Profile
-                </Button>
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleSave} className="space-y-6">
+          {/* Section 1: Identity & Location */}
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+            <div className="flex items-center gap-2.5 mb-5">
+              <User className="h-5 w-5 text-blue-600" />
+              <h2 className="font-serif text-xl text-slate-900 dark:text-white">
+                Identity & Location
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label className={labelClassName}>Full Name</label>
+                <Input
+                  value={profile?.fullName || profile?.displayName || ''}
+                  onChange={(e) => handleFieldChange('fullName', e.target.value)}
+                  placeholder="Your full name"
+                />
+              </div>
+              <div>
+                <label className={labelClassName}>Date of Birth</label>
+                <Input
+                  type="date"
+                  value={profile?.dateOfBirth || ''}
+                  onChange={(e) => handleFieldChange('dateOfBirth', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className={labelClassName}>Gender</label>
+                <select
+                  value={profile?.gender || ''}
+                  onChange={(e) => handleFieldChange('gender', e.target.value)}
+                  className={selectClassName}
+                >
+                  <option value="">Select gender</option>
+                  {GENDERS.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelClassName}>State / UT</label>
+                <select
+                  value={profile?.state || ''}
+                  onChange={(e) => handleFieldChange('state', e.target.value)}
+                  className={selectClassName}
+                >
+                  <option value="">Select state / UT</option>
+                  {INDIAN_STATES_AND_UTS.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelClassName}>Area Type</label>
+                <select
+                  value={profile?.areaType || profile?.ruralUrban || ''}
+                  onChange={(e) => handleFieldChange('areaType', e.target.value)}
+                  className={selectClassName}
+                >
+                  <option value="">Select area type</option>
+                  {AREA_TYPES.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelClassName}>Marital Status</label>
+                <select
+                  value={profile?.maritalStatus || ''}
+                  onChange={(e) => handleFieldChange('maritalStatus', e.target.value)}
+                  className={selectClassName}
+                >
+                  <option value="">Select marital status</option>
+                  {MARITAL_STATUSES.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelClassName}>District</label>
+                <Input
+                  value={profile?.district || ''}
+                  onChange={(e) => handleFieldChange('district', e.target.value)}
+                  placeholder="e.g. Pune"
+                />
+              </div>
+              <div>
+                <label className={labelClassName}>PIN Code</label>
+                <Input
+                  value={profile?.pinCode || ''}
+                  onChange={(e) => handleFieldChange('pinCode', e.target.value)}
+                  placeholder="e.g. 411001"
+                />
+              </div>
+              <div>
+                <label className={labelClassName}>Contact Number</label>
+                <Input
+                  value={profile?.contactNumber || ''}
+                  onChange={(e) => handleFieldChange('contactNumber', e.target.value)}
+                  placeholder="+91 98765 43210"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Category & Financial */}
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+            <div className="flex items-center gap-2.5 mb-5">
+              <IndianRupee className="h-5 w-5 text-emerald-600" />
+              <h2 className="font-serif text-xl text-slate-900 dark:text-white">
+                Category & Financial Details
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label className={labelClassName}>Social Category</label>
+                <select
+                  value={profile?.category || ''}
+                  onChange={(e) => handleFieldChange('category', e.target.value)}
+                  className={selectClassName}
+                >
+                  <option value="">Select category</option>
+                  {SOCIAL_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelClassName}>Annual Family Income (INR)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  value={profile?.annualIncome !== undefined ? String(profile.annualIncome) : ''}
+                  onChange={(e) =>
+                    handleFieldChange(
+                      'annualIncome',
+                      e.target.value === '' ? undefined : Number(e.target.value)
+                    )
+                  }
+                  placeholder="e.g. 240000"
+                />
+              </div>
+              {profile?.hasDisability && (
+                <div>
+                  <label className={labelClassName}>Disability Percentage (%)</label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={
+                      profile?.disabilityPercentage !== undefined
+                        ? String(profile.disabilityPercentage)
+                        : ''
+                    }
+                    onChange={(e) =>
+                      handleFieldChange(
+                        'disabilityPercentage',
+                        e.target.value === '' ? undefined : Number(e.target.value)
+                      )
+                    }
+                    placeholder="e.g. 40"
+                  />
+                </div>
               )}
             </div>
 
-            {/* Document Profile Card */}
-            <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm dark:shadow-none border border-slate-200 dark:border-slate-800 p-6">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-6 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-emerald-500" /> Document Profile
-              </h3>
-              
-              <div className="space-y-4">
-                <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
-                  <span className="text-sm text-slate-600 dark:text-slate-400">Identity Documents</span>
-                  <span className="text-sm font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-slate-700 dark:text-slate-300">{docCounts.identity} available</span>
-                </div>
-                <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
-                  <span className="text-sm text-slate-600 dark:text-slate-400">Income Documents</span>
-                  <span className="text-sm font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-slate-700 dark:text-slate-300">{docCounts.income} available</span>
-                </div>
-                <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
-                  <span className="text-sm text-slate-600 dark:text-slate-400">Education Documents</span>
-                  <span className="text-sm font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-slate-700 dark:text-slate-300">{docCounts.education} available</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-slate-600 dark:text-slate-400">Certificates</span>
-                  <span className="text-sm font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-slate-700 dark:text-slate-300">{docCounts.certificates} available</span>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(profile?.isBpl)}
+                  onChange={(e) => handleFieldChange('isBpl', e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-sm text-slate-700 dark:text-slate-300">BPL Card Holder</span>
+              </label>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(profile?.isMinority)}
+                  onChange={(e) => handleFieldChange('isMinority', e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-sm text-slate-700 dark:text-slate-300">Minority Community</span>
+              </label>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(profile?.hasDisability)}
+                  onChange={(e) => handleFieldChange('hasDisability', e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-sm text-slate-700 dark:text-slate-300">Person with Disability</span>
+              </label>
+            </div>
+          </div>
+
+          {/* Section 3: Education & Livelihood */}
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+            <div className="flex items-center gap-2.5 mb-5">
+              <GraduationCap className="h-5 w-5 text-indigo-600" />
+              <h2 className="font-serif text-xl text-slate-900 dark:text-white">
+                Education & Livelihood
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label className={labelClassName}>Primary Role</label>
+                <select
+                  value={profile?.primaryRole || ''}
+                  onChange={(e) => handleFieldChange('primaryRole', e.target.value)}
+                  className={selectClassName}
+                >
+                  <option value="">Select primary role</option>
+                  {PRIMARY_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelClassName}>Education Level</label>
+                <select
+                  value={profile?.educationLevel || ''}
+                  onChange={(e) => handleFieldChange('educationLevel', e.target.value)}
+                  className={selectClassName}
+                >
+                  <option value="">Select education level</option>
+                  {EDUCATION_LEVELS.map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      {lvl}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelClassName}>Institution Type</label>
+                <select
+                  value={profile?.institutionType || ''}
+                  onChange={(e) => handleFieldChange('institutionType', e.target.value)}
+                  className={selectClassName}
+                >
+                  <option value="">Select institution type</option>
+                  {INSTITUTION_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelClassName}>Last Exam Percentage (%)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.1}
+                  value={
+                    profile?.lastExamPercentage !== undefined
+                      ? String(profile.lastExamPercentage)
+                      : ''
+                  }
+                  onChange={(e) =>
+                    handleFieldChange(
+                      'lastExamPercentage',
+                      e.target.value === '' ? undefined : Number(e.target.value)
+                    )
+                  }
+                  placeholder="e.g. 78.5"
+                />
+              </div>
+              <div>
+                <label className={labelClassName}>Institution / School Name</label>
+                <Input
+                  value={profile?.institution || ''}
+                  onChange={(e) => handleFieldChange('institution', e.target.value)}
+                  placeholder="Optional"
+                />
+              </div>
+              <div>
+                <label className={labelClassName}>Course / Stream</label>
+                <Input
+                  value={profile?.course || ''}
+                  onChange={(e) => handleFieldChange('course', e.target.value)}
+                  placeholder="e.g. B.Tech CSE"
+                />
               </div>
             </div>
-            
+
+            <div className="mt-4">
+              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer max-w-sm">
+                <input
+                  type="checkbox"
+                  checked={Boolean(profile?.ownsAgriculturalLand)}
+                  onChange={(e) => handleFieldChange('ownsAgriculturalLand', e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-sm text-slate-700 dark:text-slate-300">
+                  Family owns agricultural land
+                </span>
+              </label>
+            </div>
           </div>
-        </div>
+
+          {/* Section 4: Preferences & Documents */}
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+            <div className="flex items-center gap-2.5 mb-4">
+              <MapPin className="h-5 w-5 text-violet-600" />
+              <h2 className="font-serif text-xl text-slate-900 dark:text-white">
+                Benefit Preferences
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap gap-2 mb-6">
+              {INTEREST_CATEGORIES.map((cat) => {
+                const selected = (profile?.interestedCategories || []).includes(cat);
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => toggleInterest(cat)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                      selected
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+                <FileText className="h-4 w-4" />
+                <span>{documents.length} document(s) uploaded in Document Vault</span>
+              </div>
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Saving...' : 'Save Profile'}
+              </Button>
+            </div>
+          </div>
+        </form>
+
+        {/* Danger Zone */}
+        <section
+          aria-label="Danger Zone"
+          className="mt-8 rounded-2xl bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900/50 p-6 shadow-sm"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-red-600 dark:text-red-400 mb-1">
+                <AlertTriangle className="h-5 w-5" />
+                <h2 className="font-serif text-xl text-slate-900 dark:text-white">Danger Zone</h2>
+              </div>
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Permanently delete your BenefitBridge account, profile, Document Vault files,
+                applications, and agent history. This action cannot be undone.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowDeleteModal(true);
+                setDeleteConfirmText('');
+                setDeleteError(null);
+                setNeedsReauth(false);
+                setReauthPassword('');
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer shrink-0"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Delete Account Permanently</span>
+            </button>
+          </div>
+        </section>
+
+        {showDeleteModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-account-title"
+          >
+            <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-xl">
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div className="flex items-center gap-2.5 text-red-600 dark:text-red-400">
+                  <AlertTriangle className="h-5 w-5 shrink-0" />
+                  <h3
+                    id="delete-account-title"
+                    className="font-serif text-xl text-slate-900 dark:text-white"
+                  >
+                    Delete Account Permanently
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => !deleting && setShowDeleteModal(false)}
+                  aria-label="Close modal"
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
+                This will permanently erase your profile, Document Vault files, tracked
+                applications, tasks, and Agent Workspace history. You will not be able to recover
+                this data.
+              </p>
+
+              {deleteError && (
+                <div className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300">
+                  {deleteError}
+                </div>
+              )}
+
+              {!needsReauth ? (
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                      Type <span className="font-mono font-bold">DELETE</span> to confirm
+                    </label>
+                    <Input
+                      type="text"
+                      value={deleteConfirmText}
+                      onChange={(e) => setDeleteConfirmText(e.target.value)}
+                      placeholder="DELETE"
+                      disabled={deleting}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowDeleteModal(false)}
+                      disabled={deleting}
+                    >
+                      Cancel
+                    </Button>
+                    <button
+                      type="button"
+                      disabled={deleting || deleteConfirmText.trim() !== 'DELETE' || !user}
+                      onClick={async () => {
+                        if (!user) return;
+                        setDeleting(true);
+                        setDeleteError(null);
+                        try {
+                          await deleteUserAccountPermanently(user);
+                          try {
+                            await signOut(auth);
+                          } catch {
+                            // User is already deleted
+                          }
+                          navigate('/', { replace: true });
+                        } catch (err: unknown) {
+                          const code =
+                            err && typeof err === 'object' && 'code' in err
+                              ? String((err as { code?: unknown }).code)
+                              : '';
+                          if (code === 'auth/requires-recent-login') {
+                            setNeedsReauth(true);
+                            setDeleteError(
+                              'For security, please re-authenticate to complete account deletion.',
+                            );
+                          } else {
+                            setDeleteError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Failed to delete account. Please try again.',
+                            );
+                          }
+                        } finally {
+                          setDeleting(false);
+                        }
+                      }}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    >
+                      {deleting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Deleting...</span>
+                        </>
+                      ) : (
+                        <span>Confirm Permanent Delete</span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {user?.providerData.some((p) => p.providerId === 'password') ? (
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                        Enter your password to re-authenticate
+                      </label>
+                      <Input
+                        type="password"
+                        value={reauthPassword}
+                        onChange={(e) => setReauthPassword(e.target.value)}
+                        placeholder="Your account password"
+                        disabled={deleting}
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      Click below to verify your Google account and complete deletion.
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2.5 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowDeleteModal(false)}
+                      disabled={deleting}
+                    >
+                      Cancel
+                    </Button>
+                    <button
+                      type="button"
+                      disabled={
+                        deleting ||
+                        !user ||
+                        (user.providerData.some((p) => p.providerId === 'password') &&
+                          !reauthPassword)
+                      }
+                      onClick={async () => {
+                        if (!user) return;
+                        setDeleting(true);
+                        setDeleteError(null);
+                        try {
+                          const hasPasswordProvider = user.providerData.some(
+                            (p) => p.providerId === 'password',
+                          );
+                          if (hasPasswordProvider && user.email) {
+                            const cred = EmailAuthProvider.credential(user.email, reauthPassword);
+                            await reauthenticateWithCredential(user, cred);
+                          } else {
+                            await reauthenticateWithPopup(user, new GoogleAuthProvider());
+                          }
+                          await deleteUserAccountPermanently(user);
+                          try {
+                            await signOut(auth);
+                          } catch {
+                            // User is already deleted
+                          }
+                          navigate('/', { replace: true });
+                        } catch (err: unknown) {
+                          setDeleteError(
+                            err instanceof Error
+                              ? err.message
+                              : 'Re-authentication failed. Please try again.',
+                          );
+                        } finally {
+                          setDeleting(false);
+                        }
+                      }}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    >
+                      {deleting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Verifying &amp; Deleting...</span>
+                        </>
+                      ) : (
+                        <span>Verify &amp; Delete Account</span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </Layout>
   );

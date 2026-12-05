@@ -1,57 +1,28 @@
-const functions = require('firebase-functions');
-const express = require('express');
-const cors = require('cors');
+const { onRequest } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const logger = require('firebase-functions/logger');
+const { initializeApp, getApps } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
+const { createGeminiHandler } = require('./geminiHandler');
 
-const app = express();
-app.use(cors({ origin: true }));
-app.use(express.json());
+if (getApps().length === 0) {
+  initializeApp();
+}
 
-// We get the API key from functions config or env
-const GEMINI_API_KEY = process.env.VITE_GEMINI_API_KEY || 'MISSING_KEY';
+const geminiApiKey = defineSecret('GEMINI_API_KEY');
 
-app.all('*', async (req, res) => {
-  try {
-    // 1. Verify Authentication
-    // In a real app we would use Firebase Admin to verify req.headers.authorization
-    // For now we just check if it exists (simulating the check)
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
-
-    // 2. Construct Gemini URL
-    // e.g. req.originalUrl is /geminiProxy/v1beta/models/gemini-1.5-flash:generateContent
-    // We want to hit https://generativelanguage.googleapis.com/v1beta/...
-    // Remove the function name from the path if it exists
-    const path = req.path.replace(/^\/geminiProxy/, ''); 
-    const url = `https://generativelanguage.googleapis.com${path}?key=${GEMINI_API_KEY}`;
-
-    // 3. Proxy Request
-    const response = await fetch(url, {
-      method: req.method,
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: req.method !== 'GET' && req.method !== 'HEAD' ? JSON.stringify(req.body) : undefined,
-    });
-
-    // 4. Stream response back
-    res.status(response.status);
-    response.headers.forEach((val, key) => res.setHeader(key, val));
-    
-    if (response.body) {
-      // In Node 18+, response.body is a ReadableStream
-      for await (const chunk of response.body) {
-        res.write(chunk);
-      }
-      res.end();
-    } else {
-      res.send(await response.text());
-    }
-  } catch (error) {
-    console.error("Proxy error", error);
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
+const handler = createGeminiHandler({
+  verifyIdToken: (token) => getAuth().verifyIdToken(token),
+  logger,
 });
 
-exports.geminiProxy = functions.https.onRequest(app);
+exports.geminiProxy = onRequest(
+  {
+    region: 'us-central1',
+    cors: true,
+    secrets: [geminiApiKey],
+    timeoutSeconds: 60,
+    memory: '256MiB',
+  },
+  handler
+);

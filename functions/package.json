@@ -1,10 +1,14 @@
 {
   "name": "functions",
   "version": "1.0.0",
-  "description": "",
+  "description": "BenefitBridge Firebase Cloud Functions v2 backend",
   "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "node --check index.js && node --check geminiHandler.js",
+    "test": "node --test geminiHandler.test.js"
   },
   "keywords": [],
   "author": "",

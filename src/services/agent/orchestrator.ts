@@ -1,5 +1,5 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { TOOLS, executeTool } from './tools';
+import { callGeminiProxy, GeminiProxyError } from './proxyClient';
 import type { AgentSession, AgentAction, AgentRun } from '../../types/agent';
 import { updateAgentSession, addAgentAction, createAgentRun } from '../agentMemory';
 
@@ -9,9 +9,69 @@ Available tools: get_user_profile, find_benefits, check_eligibility, check_docum
 Never fabricate reference numbers, deadlines, or approval statuses. Be concise, clear, helpful, and empathetic. Answer EXACTLY what the user asks based on the tool data.
 CRITICAL: NEVER output raw JSON, tool response objects, or code blocks in your final message. Always translate the tool data into natural, human-readable conversational text.`;
 
+const MAX_HISTORY_TURNS = 12;
+
+interface GeminiPart {
+  text?: string;
+  functionCall?: {
+    name: string;
+    args?: Record<string, unknown>;
+  };
+  functionResponse?: {
+    name: string;
+    response: Record<string, unknown>;
+  };
+  [key: string]: unknown;
+}
+
+interface GeminiContent {
+  role: 'user' | 'model';
+  parts: GeminiPart[];
+}
+
+interface AgentProxyResponse {
+  model: string;
+  candidateContent: GeminiContent;
+  functionCalls: Array<{
+    id?: string;
+    name: string;
+    args?: Record<string, unknown>;
+  }>;
+  text: string;
+}
+
+function buildInitialContents(historyBeforeTurn: AgentAction[], currentPrompt: string): GeminiContent[] {
+  const messageActions = historyBeforeTurn.filter(
+    (action) => action.type === 'MESSAGE' && action.content.trim().length > 0
+  );
+
+  // Keep only complete USER -> AGENT message pairs so Gemini turn ordering stays valid
+  const pairedTurns: GeminiContent[] = [];
+  let pendingUserText: string | null = null;
+
+  for (const action of messageActions) {
+    const isUser = action.role === 'USER';
+    const isAgent = action.role === 'AGENT';
+
+    if (isUser) {
+      pendingUserText = action.content;
+    } else if (isAgent && pendingUserText !== null) {
+      pairedTurns.push(
+        { role: 'user', parts: [{ text: pendingUserText }] },
+        { role: 'model', parts: [{ text: action.content }] }
+      );
+      pendingUserText = null;
+    }
+  }
+
+  const recentTurns = pairedTurns.slice(-MAX_HISTORY_TURNS);
+  return [...recentTurns, { role: 'user', parts: [{ text: currentPrompt }] }];
+}
+
 export class AgentOrchestrator {
   private uid: string;
   private session: AgentSession;
+  private actionQueue: Promise<void> = Promise.resolve();
 
   constructor(uid: string, session: AgentSession) {
     this.uid = uid;
@@ -22,7 +82,12 @@ export class AgentOrchestrator {
     this.session = session;
   }
 
-  private async logAction(type: AgentAction['type'], content: string, toolCall?: AgentAction['toolCall'], role?: 'USER' | 'AGENT') {
+  private async logAction(
+    type: AgentAction['type'],
+    content: string,
+    toolCall?: AgentAction['toolCall'],
+    role?: 'USER' | 'AGENT'
+  ) {
     const action: AgentAction = {
       id: crypto.randomUUID(),
       timestamp: Date.now(),
@@ -35,16 +100,25 @@ export class AgentOrchestrator {
     if (toolCall) {
       action.toolCall = toolCall;
     }
-    
+
     // Clean up any stray undefined properties just in case
-    const cleanAction = JSON.parse(JSON.stringify(action));
-    
-    await addAgentAction(this.uid, cleanAction, this.session.history);
-    this.session.history.push(cleanAction);
+    const cleanAction = JSON.parse(JSON.stringify(action)) as AgentAction;
+
+    // Serialize session history writes so parallel tool calls never overwrite each other
+    const writeTask = this.actionQueue.then(async () => {
+      const previousHistory = this.session.history;
+      await addAgentAction(this.uid, cleanAction, previousHistory);
+      this.session.history = [...previousHistory, cleanAction];
+    });
+
+    this.actionQueue = writeTask.catch(() => {});
+    await writeTask;
   }
 
   async run(userInput: string): Promise<void> {
     try {
+      const historyBeforeTurn = [...this.session.history];
+
       await updateAgentSession(this.uid, { status: 'EXECUTING' });
       this.session.status = 'EXECUTING';
       await this.logAction('MESSAGE', userInput, undefined, 'USER');
@@ -57,65 +131,61 @@ export class AgentOrchestrator {
         console.warn('Run creation note:', e);
       }
 
-      // Check if Gemini API is configured
-      const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-      
-      if (!apiKey || apiKey.length < 10) {
-        await this.logAction('ERROR', "AI Engine Offline: Please provide a valid Gemini API Key in your `.env.local` file.");
-        await updateAgentSession(this.uid, { status: 'IDLE' });
-        this.session.status = 'IDLE';
-        return;
-      }
-
       try {
-        // Dynamically find a supported model to avoid 404s on experimental keys
-        const modelsRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
-        const modelsData = await modelsRes.json();
-        const availableModels = modelsData.models
-          ?.filter((m: any) => m.supportedGenerationMethods.includes('generateContent'))
-          ?.map((m: any) => m.name.replace('models/', '')) || ['gemini-1.5-flash'];
-        
-        let selectedModel = 'gemini-1.5-flash';
-        if (!availableModels.includes(selectedModel) && availableModels.length > 0) {
-          // If standard flash isn't available (e.g. internal keys), use the first valid model
-          selectedModel = availableModels[0];
-        }
-
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({
-          model: selectedModel,
-          tools: [{ functionDeclarations: TOOLS as any }],
-        });
-
-        const chat = model.startChat({
-          systemInstruction: { role: 'system', parts: [{ text: SYSTEM_INSTRUCTION }] },
-        });
-
-        let prompt = `User query: "${userInput}". Use available tools to answer accurately based on real user data. Do not hallucinate.`;
-        let result = await chat.sendMessage(prompt);
-        let calls = result.response.functionCalls();
-        let text = result.response.text();
+        const prompt = `User query: "${userInput}". Use available tools to answer accurately based on real user data. Do not hallucinate.`;
+        const contents = buildInitialContents(historyBeforeTurn, prompt);
 
         let iterations = 0;
-        while (calls && calls.length > 0 && iterations < 15) {
+        let text = '';
+
+        while (iterations < 15) {
+          const response = await callGeminiProxy<AgentProxyResponse>({
+            mode: 'agent',
+            contents,
+            systemInstruction: SYSTEM_INSTRUCTION,
+            tools: [{ functionDeclarations: TOOLS }],
+          });
+
+          if (response.candidateContent?.parts?.length) {
+            contents.push({
+              role: response.candidateContent.role || 'model',
+              parts: response.candidateContent.parts,
+            });
+          }
+
+          const calls = Array.isArray(response.functionCalls) ? response.functionCalls : [];
+          text = response.text || '';
+
+          if (calls.length === 0) {
+            break;
+          }
+
           const functionResponses = await Promise.all(
             calls.map(async (call) => {
-              await this.logAction('TOOL_CALL', `Executing ${call.name}`, { name: call.name, args: call.args });
-              let toolResult;
+              const callArgs = call.args || {};
+              await this.logAction('TOOL_CALL', `Executing ${call.name}`, {
+                name: call.name,
+                args: callArgs,
+              });
+
+              let toolResult: unknown;
               try {
-                toolResult = await executeTool(call.name, call.args, this.uid);
-              } catch (toolErr: any) {
+                toolResult = await executeTool(call.name, callArgs, this.uid);
+              } catch (toolErr: unknown) {
                 console.error(`Tool ${call.name} failed:`, toolErr);
-                toolResult = { error: toolErr.message || 'Tool execution failed' };
+                const errMsg = toolErr instanceof Error ? toolErr.message : 'Tool execution failed';
+                toolResult = { error: errMsg };
               }
 
               // Gemini requires the response to be a JSON Object (Protobuf Struct), not an Array or Primitive
-              const safeResponse = (typeof toolResult === 'object' && toolResult !== null && !Array.isArray(toolResult))
-                ? toolResult
-                : { result: toolResult };
+              const safeResponse =
+                typeof toolResult === 'object' && toolResult !== null && !Array.isArray(toolResult)
+                  ? (toolResult as Record<string, unknown>)
+                  : { result: toolResult };
 
               return {
                 functionResponse: {
+                  ...(typeof call.id === 'string' && call.id ? { id: call.id } : {}),
                   name: call.name,
                   response: safeResponse,
                 },
@@ -123,9 +193,10 @@ export class AgentOrchestrator {
             })
           );
 
-          result = await chat.sendMessage(functionResponses);
-          calls = result.response.functionCalls();
-          text = result.response.text();
+          contents.push({
+            role: 'user',
+            parts: functionResponses,
+          });
           iterations++;
         }
 
@@ -135,39 +206,42 @@ export class AgentOrchestrator {
           cleanText = cleanText.replace(/\{"result"\s*:\s*\[.*?\]\}/gs, '');
           cleanText = cleanText.replace(/```json\s*.*?\s*```/gs, '');
           cleanText = cleanText.trim();
-          
-          await this.logAction('MESSAGE', cleanText || "I have analyzed your eligibility.", undefined, 'AGENT');
+
+          await this.logAction('MESSAGE', cleanText || 'I have analyzed your eligibility.', undefined, 'AGENT');
         } else {
-          await this.logAction('ERROR', "I couldn't generate a clear response. Please try rephrasing your request.", undefined, 'AGENT');
+          await this.logAction(
+            'ERROR',
+            "I couldn't generate a clear response. Please try rephrasing your request.",
+            undefined,
+            'AGENT'
+          );
         }
-      } catch (geminiError: any) {
-        let errorMessage = geminiError.message || 'Invalid API Key or Quota Exceeded. Please check your Gemini configuration.';
-        if (apiKey) {
-          errorMessage = errorMessage.replace(new RegExp(apiKey, 'g'), '[REDACTED_API_KEY]');
-        }
-        
-        // Make rate limits friendly!
-        if (errorMessage.includes('429') || errorMessage.toLowerCase().includes('quota')) {
-          const delayMatch = errorMessage.match(/retryDelay.*?(\d+)s/);
-          const waitTime = delayMatch ? delayMatch[1] + ' seconds' : 'a minute';
-          await this.logAction('ERROR', `Google AI Rate Limit Reached! You are using the Free Tier, which allows a limited number of requests per minute. Please wait ${waitTime} before trying again.`);
+      } catch (geminiError: unknown) {
+        if (
+          geminiError instanceof GeminiProxyError &&
+          (geminiError.status === 429 || geminiError.code === 'RATE_LIMITED')
+        ) {
+          const waitTime = geminiError.retryAfterSeconds
+            ? `${geminiError.retryAfterSeconds} seconds`
+            : 'a minute';
+          await this.logAction(
+            'ERROR',
+            `Google AI Rate Limit Reached! You are using the Free Tier, which allows a limited number of requests per minute. Please wait ${waitTime} before trying again.`
+          );
         } else {
+          const errorMessage =
+            geminiError instanceof Error
+              ? geminiError.message
+              : 'Unable to reach AI Engine. Please try again.';
           await this.logAction('ERROR', `AI Engine Error: ${errorMessage}`);
         }
       }
 
       await updateAgentSession(this.uid, { status: 'IDLE' });
       this.session.status = 'IDLE';
-
-    } catch (error: any) {
-      console.error("Agent Loop Error:", error);
-      
-      const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-      let errorMessage = error.message || 'Please try again.';
-      if (apiKey) {
-        errorMessage = errorMessage.replace(new RegExp(apiKey, 'g'), '[REDACTED_API_KEY]');
-      }
-      
+    } catch (error: unknown) {
+      console.error('Agent Loop Error:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Please try again.';
       await this.logAction('ERROR', `Error processing request: ${errorMessage}`);
       await updateAgentSession(this.uid, { status: 'IDLE' });
       this.session.status = 'IDLE';

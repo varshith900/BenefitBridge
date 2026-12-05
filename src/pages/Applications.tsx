@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { Layout } from '../components/Layout';
 import { getUserApplications } from '../services/applicationService';
 import type { Application, ApplicationStatus } from '../types/application';
@@ -52,7 +52,17 @@ export function Applications() {
   };
 
   useEffect(() => {
-    loadData();
+    if (!user) return;
+    let active = true;
+    getUserApplications(user.uid).then(apps => {
+      if (active) {
+        setApplications(apps);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [user]);
 
   const filtered = applications.filter(app => {

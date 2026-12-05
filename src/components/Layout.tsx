@@ -1,14 +1,40 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  LayoutDashboard, ShieldCheck, Activity, User, 
-  LogOut, Menu, X, Bell, Moon, Sun, ChevronRight, ListTodo, FolderKanban
+import {
+  LayoutDashboard,
+  ShieldCheck,
+  Activity,
+  User,
+  LogOut,
+  Menu,
+  X,
+  Moon,
+  Sun,
+  ListTodo,
+  FolderKanban,
+  Compass,
+  LifeBuoy,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { useTheme } from '../contexts/ThemeContext';
+import { prefetchRoute } from '../lib/routePrefetch';
+import { useTheme } from '../hooks/useTheme';
 import { Logo } from './Logo';
+import { ContactSupportModal } from './ContactSupportModal';
+
+const WORKSPACE_NAV = [
+  { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+  { name: 'Opportunities', path: '/opportunities', icon: Compass },
+  { name: 'Applications', path: '/applications', icon: FolderKanban },
+  { name: 'Tasks', path: '/tasks', icon: ListTodo },
+];
+
+const RECORDS_NAV = [
+  { name: 'Document Vault', path: '/vault', icon: ShieldCheck },
+  { name: 'Audit Log', path: '/audit', icon: Activity },
+  { name: 'Profile', path: '/profile', icon: User },
+];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, userProfile, signOut } = useAuth();
@@ -16,169 +42,262 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
 
-  const navItems = [
-    { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'Opportunities', path: '/opportunities', icon: Activity },
-    { name: 'Applications', path: '/applications', icon: FolderKanban },
-    { name: 'Tasks', path: '/tasks', icon: ListTodo },
-    { name: 'Document Vault', path: '/vault', icon: ShieldCheck },
-    { name: 'Audit Log', path: '/audit', icon: Activity },
-    { name: 'Profile', path: '/profile', icon: User },
-  ];
+  const displayName =
+    userProfile?.displayName ||
+    user?.displayName ||
+    (user?.email ? user.email.split('@')[0] : 'Citizen');
+  const avatarInitial = (userProfile?.displayName || user?.email || 'U')
+    .charAt(0)
+    .toUpperCase();
 
   const handleSignOut = async () => {
     try {
       await signOut();
       navigate('/');
     } catch (error) {
-      console.error("Failed to sign out", error);
+      console.error('Failed to sign out', error);
     }
   };
 
+  const renderNavButton = (
+    item: { name: string; path: string; icon: typeof LayoutDashboard },
+    mobile = false
+  ) => {
+    const isActive = location.pathname === item.path;
+    const Icon = item.icon;
+    return (
+      <button
+        key={item.path}
+        type="button"
+        onClick={() => {
+          navigate(item.path);
+          if (mobile) setMobileMenuOpen(false);
+        }}
+        onMouseEnter={() => prefetchRoute(item.path)}
+        onFocus={() => prefetchRoute(item.path)}
+        className={cn(
+          'relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-colors text-left w-full cursor-pointer',
+          isActive
+            ? 'bg-[#FAF9F6] dark:bg-[#161F33] text-[#047857] dark:text-[#10B981] font-semibold border border-[#E5E7EB] dark:border-white/[0.08]'
+            : 'text-[#475569] dark:text-[#94A3B8] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33]/60 hover:text-[#0F172A] dark:hover:text-[#F8FAFC] border border-transparent'
+        )}
+      >
+        {isActive && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#047857] dark:bg-[#10B981]"
+          />
+        )}
+        <Icon
+          className={cn(
+            'w-4 h-4 shrink-0 transition-colors',
+            isActive
+              ? 'text-[#047857] dark:text-[#10B981]'
+              : 'text-[#475569] dark:text-[#94A3B8]'
+          )}
+        />
+        <span className="truncate">{item.name}</span>
+      </button>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col md:flex-row overflow-hidden font-sans">
-      <div className="bg-mesh" />
-      
-      {/* MOBILE HEADER */}
-      <div className="md:hidden flex items-center justify-between p-4 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 z-50 fixed top-0 w-full shadow-sm dark:shadow-none">
-        <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/dashboard')}>
-          <div className="bg-emerald-600 p-1.5 rounded-lg shadow-sm dark:shadow-none">
-            <Logo className="w-5 h-5 text-white" />
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#FAF9F6] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F8FAFC] flex flex-col lg:flex-row font-sans">
+      {/* MOBILE / TABLET HEADER */}
+      <header className="lg:hidden sticky top-0 z-40 h-14 px-4 flex items-center justify-between border-b border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF]/95 dark:bg-[#111827]/95 backdrop-blur-md shrink-0">
+        <button
+          type="button"
+          onClick={() => navigate('/dashboard')}
+          className="flex items-center gap-2.5 cursor-pointer"
+        >
+          <div className="w-7 h-7 rounded-lg border border-[#E5E7EB] dark:border-white/[0.12] bg-[#FAF9F6] dark:bg-[#090D16] p-1 flex items-center justify-center">
+            <Logo className="w-full h-full" />
           </div>
-          <span className="font-bold text-slate-800 dark:text-slate-100 font-heading text-lg">BenefitBridge</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <button className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
-            <Bell className="w-5 h-5" />
+          <span className="font-display font-bold text-[15px] tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
+            BenefitBridge
+          </span>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#090D16] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] transition-colors cursor-pointer"
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
-          <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+            className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F8FAFC] cursor-pointer"
+          >
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
         </div>
-      </div>
+      </header>
 
       {/* MOBILE NAV OVERLAY */}
       <AnimatePresence>
         {mobileMenuOpen && (
-          <motion.div 
-            initial={{ opacity: 0, y: -20 }}
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="md:hidden fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-sm pt-16"
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.16 }}
+            className="lg:hidden fixed inset-x-0 top-14 bottom-0 z-40 bg-[#0F172A]/25 dark:bg-black/50 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
           >
-            <div className="bg-white dark:bg-slate-900 p-4 shadow-xl border-b border-slate-200 dark:border-slate-800 flex flex-col gap-2">
-              {navItems.map((item) => {
-                const isActive = location.pathname === item.path;
-                return (
-                  <button
-                    key={item.path}
-                    onClick={() => { navigate(item.path); setMobileMenuOpen(false); }}
-                    className={cn(
-                      "flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-left w-full",
-                      isActive 
-                        ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 shadow-sm dark:shadow-none border border-emerald-100 dark:border-emerald-800/50" 
-                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
-                    )}
-                  >
-                    <item.icon className={cn("w-5 h-5", isActive ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400")} />
-                    {item.name}
-                  </button>
-                );
-              })}
-              <div className="h-px bg-slate-200 dark:bg-slate-700 my-2" />
+            <div
+              className="bg-[#FFFFFF] dark:bg-[#111827] p-4 border-b border-[#E5E7EB] dark:border-white/[0.08] flex flex-col gap-1 max-h-[calc(100vh-3.5rem)] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] px-3 pt-1 pb-1.5">
+                Workspace
+              </p>
+              {WORKSPACE_NAV.map((item) => renderNavButton(item, true))}
+
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] px-3 pt-3 pb-1.5">
+                Records &amp; Account
+              </p>
+              {RECORDS_NAV.map((item) => renderNavButton(item, true))}
+
+              <div className="h-px bg-[#E5E7EB] dark:bg-white/[0.08] my-2" />
+
               <button
-                onClick={toggleTheme}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all font-medium text-left w-full"
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setSupportOpen(true);
+                }}
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-[#475569] dark:text-[#94A3B8] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33]/60 hover:text-[#0F172A] dark:hover:text-[#F8FAFC] transition-colors text-left w-full cursor-pointer"
               >
-                {theme === 'dark' ? <><Sun className="w-5 h-5 text-amber-500" /> Switch to Light Mode</> : <><Moon className="w-5 h-5 text-slate-500" /> Switch to Dark Mode</>}
+                <LifeBuoy className="w-4 h-4 shrink-0" />
+                Contact Support
               </button>
+
               <button
+                type="button"
                 onClick={handleSignOut}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all font-medium text-left w-full"
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-left w-full cursor-pointer"
               >
-                <LogOut className="w-5 h-5" /> Sign Out</button>
+                <LogOut className="w-4 h-4" />
+                Sign Out
+              </button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* DESKTOP SIDEBAR */}
-      <aside className="hidden md:flex w-72 flex-col bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-r border-slate-200 dark:border-slate-800 h-screen sticky top-0 z-40 shadow-sm dark:shadow-none flex-shrink-0">
-        <div className="p-6 flex items-center gap-3 cursor-pointer" onClick={() => navigate('/dashboard')}>
-          <div className="bg-emerald-600 p-2 rounded-xl shadow-lg dark:shadow-none shadow-emerald-500/20">
-            <Logo className="w-6 h-6 text-white" />
-          </div>
-          <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-900 to-slate-700 dark:from-white dark:to-slate-300 font-heading">
-            BenefitBridge</span>
+      {/* DESKTOP FIXED RAIL SIDEBAR (248px) */}
+      <aside className="hidden lg:flex w-[248px] flex-col bg-[#FFFFFF] dark:bg-[#111827] border-r border-[#E5E7EB] dark:border-white/[0.08] h-screen shrink-0">
+        {/* Brand Header */}
+        <div className="h-16 px-4 flex items-center border-b border-[#E5E7EB] dark:border-white/[0.08] shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            className="flex items-center gap-2.5 text-left cursor-pointer group"
+          >
+            <div className="w-8 h-8 rounded-lg border border-[#E5E7EB] dark:border-white/[0.12] bg-[#FAF9F6] dark:bg-[#090D16] p-1 flex items-center justify-center group-hover:border-[#047857]/40 dark:group-hover:border-[#10B981]/40 transition-colors">
+              <Logo className="w-full h-full" />
+            </div>
+            <span className="font-display text-[16px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
+              BenefitBridge
+            </span>
+          </button>
         </div>
 
-        <nav className="flex-1 px-4 py-6 flex flex-col gap-2 overflow-y-auto">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 px-2">Main Menu</div>
-          {navItems.map((item) => {
-            const isActive = location.pathname === item.path;
-            return (
-              <button
-                key={item.path}
-                onClick={() => navigate(item.path)}
-                className={cn(
-                  "flex items-center justify-between px-3 py-3 rounded-xl transition-all group text-left w-full",
-                  isActive 
-                    ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-400 shadow-sm dark:shadow-none border border-emerald-100/50 dark:border-emerald-800/50" 
-                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white border border-transparent"
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <item.icon className={cn("w-5 h-5 transition-colors", isActive ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300")} />
-                  <span className="font-medium text-sm">{item.name}</span>
-                </div>
-                {isActive && <ChevronRight className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center border border-emerald-200 text-emerald-700 font-bold shrink-0">
-              {(userProfile?.displayName || user?.email || 'U').charAt(0).toUpperCase()}
-            </div>
-            <div className="overflow-hidden">
-              <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                {userProfile?.displayName || user?.displayName || (user?.email ? user.email.split('@')[0] : 'User')}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{user?.email}</p>
+        {/* Grouped Navigation */}
+        <nav aria-label="Sidebar navigation" className="flex-1 px-3 py-4 overflow-y-auto space-y-5">
+          <div>
+            <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] px-3 mb-1.5">
+              Workspace
+            </p>
+            <div className="space-y-1">
+              {WORKSPACE_NAV.map((item) => renderNavButton(item))}
             </div>
           </div>
-          <button
-            onClick={toggleTheme}
-            className="mb-2 flex items-center justify-center gap-2 w-full py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition-colors"
-          >
-            {theme === 'dark' ? <><Sun className="w-4 h-4" /> Light Mode</> : <><Moon className="w-4 h-4" /> Dark Mode</>}
-          </button>
-          <button
-            onClick={handleSignOut}
-            className="flex items-center justify-center gap-2 w-full py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-600 hover:border-red-100 border border-slate-200 dark:border-slate-800 transition-colors"
-          >
-            <LogOut className="w-4 h-4" /> Sign Out</button>
+
+          <div>
+            <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] px-3 mb-1.5">
+              Records &amp; Account
+            </p>
+            <div className="space-y-1">
+              {RECORDS_NAV.map((item) => renderNavButton(item))}
+              <button
+                type="button"
+                onClick={() => setSupportOpen(true)}
+                className="relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-colors text-left w-full cursor-pointer text-[#475569] dark:text-[#94A3B8] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33]/60 hover:text-[#0F172A] dark:hover:text-[#F8FAFC] border border-transparent"
+              >
+                <LifeBuoy className="w-4 h-4 shrink-0 text-[#475569] dark:text-[#94A3B8]" />
+                <span className="truncate">Contact Support</span>
+              </button>
+            </div>
+          </div>
+        </nav>
+
+        {/* Compact User Footer */}
+        <div className="p-3 border-t border-[#E5E7EB] dark:border-white/[0.08] bg-[#FAF9F6]/70 dark:bg-[#090D16]/50 shrink-0">
+          <div className="flex items-center gap-2.5 px-1.5 py-1.5 mb-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#047857]/10 dark:bg-[#10B981]/15 border border-[#047857]/20 dark:border-[#10B981]/30 flex items-center justify-center text-xs font-bold text-[#047857] dark:text-[#10B981] shrink-0">
+              {avatarInitial}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                {displayName}
+              </p>
+              <p className="text-[11px] text-[#475569] dark:text-[#94A3B8] truncate">
+                {user?.email}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] bg-[#FFFFFF] dark:bg-[#111827] border border-[#E5E7EB] dark:border-white/[0.08] transition-colors cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="w-3.5 h-3.5" />
+                  <span>Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5" />
+                  <span>Dark</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-500/30 bg-[#FFFFFF] dark:bg-[#111827] border border-[#E5E7EB] dark:border-white/[0.08] transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </button>
+          </div>
         </div>
       </aside>
 
-      {/* MAIN CONTENT AREA */}
-      <main className="flex-1 flex flex-col relative w-full pt-16 md:pt-0 max-h-screen overflow-y-auto">
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 lg:pl-10 w-full max-w-[1400px]">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            className="h-full"
-          >
-            {children}
-          </motion.div>
+      {/* MAIN CONTENT VIEWPORT */}
+      <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto">
+        <div className="flex-1 min-h-0 p-4 sm:p-6 lg:p-6 w-full max-w-[1440px] mx-auto flex flex-col">
+          {children}
         </div>
       </main>
+
+      <ContactSupportModal
+        isOpen={supportOpen}
+        onClose={() => setSupportOpen(false)}
+        source="workspace"
+      />
     </div>
   );
 }
-
-

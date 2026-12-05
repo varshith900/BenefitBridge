@@ -2,7 +2,6 @@ import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getAnalytics } from "firebase/analytics";
-import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -17,6 +16,19 @@ const app = initializeApp(firebaseConfig);
 const analytics = getAnalytics(app);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const storage = getStorage(app);
 
-export { app, analytics, auth, db, storage };
+const rawGeminiProxyUrl = import.meta.env.VITE_GEMINI_PROXY_URL;
+export const GEMINI_PROXY_URL =
+  typeof rawGeminiProxyUrl === "string" && rawGeminiProxyUrl.trim().length > 0
+    ? rawGeminiProxyUrl.trim().replace(/\/+$/, "")
+    : "/api/gemini";
+
+export async function getAuthIdToken(): Promise<string> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error("Authentication required. Please sign in to continue.");
+  }
+  return currentUser.getIdToken();
+}
+
+export { app, analytics, auth, db };

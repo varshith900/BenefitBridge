@@ -1,52 +1,88 @@
+export type Gender = 'Male' | 'Female' | 'Other';
+export type AreaType = 'Rural' | 'Urban';
+export type MaritalStatus = 'Single' | 'Married' | 'Widowed' | 'Divorced';
+export type SocialCategory = 'General' | 'OBC' | 'SC' | 'ST' | 'EWS';
+export type PrimaryRole =
+  | 'School Student'
+  | 'Undergraduate'
+  | 'Postgraduate'
+  | 'PhD / Research'
+  | 'Farmer'
+  | 'Salaried'
+  | 'Self-Employed / MSME'
+  | 'Unemployed';
+export type InstitutionType = 'Government' | 'Private' | 'N/A';
+export type BenefitInterestCategory =
+  | 'Scholarships'
+  | 'Government Schemes'
+  | 'Education & Business Loans'
+  | 'Healthcare'
+  | 'Agriculture'
+  | 'Women & Youth';
+
 export interface UserProfile {
   uid: string;
   email: string | null;
   displayName: string | null;
-  
-  // PERSONAL INFORMATION
+
+  // IDENTITY & LOCATION
+  fullName?: string;
   dateOfBirth?: string;
   age?: number;
-  gender?: string;
+  gender?: Gender | string;
   state?: string;
   district?: string;
   cityTownVillage?: string;
   pinCode?: string;
   contactNumber?: string;
+  areaType?: AreaType | string;
+  maritalStatus?: MaritalStatus | string;
 
-  // EDUCATION
+  // CATEGORY & FINANCIAL
+  category?: SocialCategory | string;
+  annualIncome?: number | string; // Numeric INR preferred; string ranges supported for backwards compatibility
+  isBpl?: boolean;
+  isMinority?: boolean;
+  hasDisability?: boolean;
+  disabilityPercentage?: number;
+
+  // EDUCATION & LIVELIHOOD
+  primaryRole?: PrimaryRole | string;
   educationLevel?: string;
   course?: string;
   branchStream?: string;
   institution?: string;
-  institutionType?: string;
+  institutionType?: InstitutionType | string;
   academicYear?: string;
   yearOfStudy?: string;
   admissionYear?: string;
   expectedGraduationYear?: string;
   previousQualification?: string;
   academicPerformance?: string; // Percentage/CGPA
+  lastExamPercentage?: number;
+  ownsAgriculturalLand?: boolean;
 
-  // FAMILY & FINANCIAL
-  annualIncome?: string; // String to handle ranges or exact values easily for MVP
+  // LEGACY / BACKWARDS-COMPATIBLE FIELDS
   incomeSource?: string;
   numberOfFamilyMembers?: number;
   numberOfEarningMembers?: number;
   parentGuardianOccupation?: string;
   employmentStatus?: string;
   financialCategory?: string;
-
-  // LOCATION & RESIDENCY
   ruralUrban?: string;
   residencyStatus?: string;
   domicileState?: string;
-
-  // SOCIAL / ELIGIBILITY INFORMATION
-  category?: string; // e.g. General, OBC, SC, ST
   disabilityStatus?: string;
   minorityStatus?: string;
-  specialEligibilityCategories?: string[]; // e.g. Farmer, Ex-Serviceman
+  specialEligibilityCategories?: string[];
   studentStatus?: string;
 
+  // PREFERENCES & ONBOARDING
+  interestedCategories?: BenefitInterestCategory[];
+  onboardingCompleted?: boolean;
+  onboardingSkipped?: boolean;
+
+  welcomeEmailSent?: boolean;
   createdAt: number;
   updatedAt: number;
 }

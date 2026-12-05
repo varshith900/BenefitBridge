@@ -7,13 +7,19 @@ export interface BenefitCriteria {
   states?: string[];            // 2-letter state codes; empty = all-India
   maxAnnualIncome?: number;     // In ₹1
   minAnnualIncome?: number;     // In ₹1
-  educationLevels?: string[];   // Must exactly match UserProfile.educationLevel
-  employmentStatuses?: string[];// Must exactly match UserProfile.employmentStatus
+  educationLevels?: string[];   // Must match UserProfile.educationLevel
+  employmentStatuses?: string[];// Must match UserProfile.employmentStatus (or derived from primaryRole)
+  eligibleRoles?: string[];     // Optional match against UserProfile.primaryRole
   ageMin?: number;
   ageMax?: number;
   genders?: string[];           // e.g. ['Female'] for women-specific schemes
-  casteCriteria?: string[];     // e.g. ['SC', 'ST', 'OBC']
+  casteCriteria?: string[];     // e.g. ['SC', 'ST', 'OBC', 'EWS', 'General']
   requiresDisability?: boolean;
+  minPercentage?: number;
+  bplRequired?: boolean;
+  minorityRequired?: boolean;
+  areaTypes?: string[];         // e.g. ['Rural', 'Urban']
+  requiresAgriculturalLand?: boolean;
 }
 
 export interface BenefitProvenance {
@@ -48,6 +54,22 @@ export interface Benefit {
   // Renewal properties
   isRenewable: boolean;
   renewalInfo?: RenewalInformation;
+
+  // Firestore catalog metadata (optional for seed / backward compatibility)
+  isActive?: boolean;
+  schemaVersion?: number;
+  createdAt?: number;
+  updatedAt?: number;
+}
+
+export type BenefitCatalogSource = 'firestore' | 'cache' | 'fallback';
+
+export interface BenefitsCatalogResult {
+  benefits: Benefit[];
+  source: BenefitCatalogSource;
+  firestoreEmpty: boolean;
+  error: string | null;
+  lastUpdated: number;
 }
 
 // 🟢 Eligibility Model 🟢
@@ -60,4 +82,7 @@ export interface EligibilityResult {
   missingCriteria: string[];    // Criteria that cannot be checked (data missing from profile)
   unmetCriteria: string[];      // Criteria the user definitively fails
   missingDocuments: string[];   // Required docs user hasn't uploaded
+  matchedReasons: string[];     // Structured alias for satisfiedCriteria
+  missingFields: string[];      // Exact profile field keys/labels missing for this benefit
+  ineligibleReasons: string[];  // Structured alias for unmetCriteria
 }

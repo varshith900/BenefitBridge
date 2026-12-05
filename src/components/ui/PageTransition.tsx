@@ -1,22 +1,40 @@
+import { Suspense, lazy } from 'react';
 import { useLocation, Routes, Route } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
+import { Loader2 } from 'lucide-react';
+import { Landing } from '../../pages/Landing';
 import { Login } from '../../pages/Login';
 import { SignUp } from '../../pages/SignUp';
-import { Onboarding } from '../../pages/Onboarding';
-import { Dashboard } from '../../pages/Dashboard';
-import { Profile } from '../../pages/Profile';
-import { Opportunities } from '../../pages/Opportunities';
-import { DocumentVault } from '../../pages/DocumentVault';
-import { Landing } from '../../pages/Landing';
-import { Tasks } from '../../pages/Tasks';
-import { Applications } from '../../pages/Applications';
-import { ApplicationDetail } from '../../pages/ApplicationDetail';
-import { AuditLog } from '../../pages/AuditLog';
-import { NotFound } from '../../pages/NotFound';
-import { About } from '../../pages/About';
-import { Privacy } from '../../pages/Privacy';
-import { Terms } from '../../pages/Terms';
 import { ProtectedRoute } from '../ProtectedRoute';
+import { ErrorBoundary } from './ErrorBoundary';
+import { routeLoaders } from '../../lib/routePrefetch';
+
+const About = lazy(routeLoaders['/about']);
+const Privacy = lazy(routeLoaders['/privacy']);
+const Terms = lazy(routeLoaders['/terms']);
+const Onboarding = lazy(routeLoaders['/onboarding']);
+const Dashboard = lazy(routeLoaders['/dashboard']);
+const Profile = lazy(routeLoaders['/profile']);
+const Opportunities = lazy(routeLoaders['/opportunities']);
+const DocumentVault = lazy(routeLoaders['/vault']);
+const Tasks = lazy(routeLoaders['/tasks']);
+const AuditLog = lazy(routeLoaders['/audit']);
+const Applications = lazy(routeLoaders['/applications']);
+const ApplicationDetail = lazy(routeLoaders['/applications/:applicationId']);
+const NotFound = lazy(routeLoaders['*']);
+
+function RouteLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="min-h-screen w-full flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 font-sans"
+    >
+      <Loader2 className="w-8 h-8 animate-spin text-emerald-600 dark:text-emerald-400" />
+      <span className="text-sm font-medium tracking-tight">Loading page...</span>
+    </div>
+  );
+}
 
 export function PageTransition({ children }: { children: React.ReactNode }) {
   return (
@@ -27,7 +45,11 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
       transition={{ duration: 0.2, ease: "easeOut" }}
       className="h-full w-full"
     >
-      {children}
+      <ErrorBoundary fullScreen>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          {children}
+        </Suspense>
+      </ErrorBoundary>
     </motion.div>
   );
 }

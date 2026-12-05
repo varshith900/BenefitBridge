@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../hooks/useAuth';
 import { getUserActivities } from '../services/activityService';
 import type { ActivityEvent } from '../types/activity';
 import { Layout } from '../components/Layout';

@@ -3,8 +3,12 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-heading: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-heading: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-auth-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-auth-sans: "Inter", system-ui, -apple-system, sans-serif;
   
   --color-primary-50: #effdf5;
   --color-primary-100: #d1fae5;
@@ -42,7 +46,13 @@
 }
 
 :root {
-  font-family: 'Inter', system-ui, Avenir, Helvetica, Arial, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-heading: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-auth-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-auth-sans: "Inter", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   font-weight: 400;
   font-synthesis: none;
@@ -51,16 +61,66 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-h1, h2, h3, h4, h5, h6, .font-heading {
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  letter-spacing: -0.02em;
+@layer base {
+  *, *::before, *::after {
+    font-style: normal;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.025em;
+    font-style: normal;
+  }
+
+  em, i, cite, var, dfn {
+    font-style: normal !important;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #FAF9F6;
+    color: #0F172A;
+    font-family: var(--font-sans);
+    font-style: normal;
+  }
+
+  .dark body {
+    background-color: #090D16;
+    color: #F8FAFC;
+  }
 }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background-color: #fafafa;
-  color: #0f172a; /* slate-900 */
+.italic {
+  font-style: normal !important;
+}
+
+.font-heading {
+  font-family: var(--font-heading);
+  letter-spacing: -0.025em;
+  font-style: normal;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+  font-style: normal;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+  font-style: normal;
+}
+
+.font-auth-display {
+  font-family: var(--font-auth-display);
+  letter-spacing: -0.025em;
+  font-style: normal;
+}
+
+.font-auth-sans {
+  font-family: var(--font-auth-sans);
+  font-style: normal;
 }
 
 /* Custom Gradients and Effects */
