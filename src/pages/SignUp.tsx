@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { useAuth } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
 import { auth } from '../lib/firebase';
 import { getFirebaseAuthErrorMessage } from '../lib/authErrors';
 import { triggerWelcomeEmail } from '../services/emailService';
@@ -17,6 +18,7 @@ import {
 
 export function SignUp() {
   const { signInWithGoogle } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -27,11 +29,11 @@ export function SignUp() {
   const handleEmailSignUp = async (e: FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
-      setError('Please fill in all fields');
+      setError(t('auth.fillAllFields'));
       return;
     }
     if (password.length < 6) {
-      setError('Password should be at least 6 characters.');
+      setError(t('auth.passwordMinLength'));
       return;
     }
 
@@ -64,20 +66,22 @@ export function SignUp() {
   return (
     <AuthEditorialLayout
       mode="signup"
-      sessionLabel="New Profile · UID-Isolated Setup"
-      heading="Create your citizen account."
-      subheading="Set up your eligibility profile once to match central and state welfare schemes."
-      switchPrompt="Already registered?"
-      switchActionLabel="Sign in"
+      sessionLabel={t('auth.signup.sessionLabel')}
+      heading={t('auth.signup.heading')}
+      subheading={t('auth.signup.subheading')}
+      switchPrompt={t('auth.signup.switchPrompt')}
+      switchActionLabel={t('auth.signup.switchAction')}
       switchTo="/login"
-      companionEyebrow="Account Provisioning · Direct Portal Workflow"
+      companionEyebrow={t('auth.signup.companionEyebrow')}
       companionHeading={
         <>
-          One structured profile for every{' '}
-          <span className="text-[#047857] dark:text-[#10B981]">eligible benefit.</span>
+          {t('auth.signup.companionHeadingPrefix')}{' '}
+          <span className="text-[#047857] dark:text-[#10B981]">
+            {t('auth.signup.companionHeadingHighlight')}
+          </span>
         </>
       }
-      companionDescription="BenefitBridge isolates your identity documents per account, evaluates official eligibility criteria deterministically, and links directly to government portals."
+      companionDescription={t('auth.signup.companionDesc')}
     >
       <AuthErrorBanner message={error} />
 
@@ -88,14 +92,14 @@ export function SignUp() {
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
-          hint="Min. 6 characters"
+          hint={t('auth.signup.passwordHint')}
           disabled={loading}
         />
 
         <div className="pt-1">
           <AuthPrimaryButton
-            label="Create Account"
-            loadingLabel="Creating account..."
+            label={t('auth.signup.submit')}
+            loadingLabel={t('auth.signup.submitting')}
             isLoading={loading}
           />
         </div>
@@ -106,23 +110,23 @@ export function SignUp() {
       <GoogleAuthButton
         onClick={handleGoogle}
         disabled={loading}
-        label="Continue with Google"
+        label={t('auth.continueWithGoogle')}
       />
 
       <p className="mt-5 text-[12px] leading-relaxed text-center text-[#475569] dark:text-[#94A3B8]">
-        By creating an account, you agree to our{' '}
+        {t('auth.signup.termsPrefix')}{' '}
         <Link
           to="/terms"
           className="font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:text-[#047857] dark:hover:text-[#10B981] underline underline-offset-4 transition-colors"
         >
-          Terms of Service
+          {t('auth.signup.termsOfService')}
         </Link>{' '}
-        and{' '}
+        {t('auth.signup.and')}{' '}
         <Link
           to="/privacy"
           className="font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:text-[#047857] dark:hover:text-[#10B981] underline underline-offset-4 transition-colors"
         >
-          Privacy Policy
+          {t('auth.signup.privacyPolicy')}
         </Link>
         .
       </p>

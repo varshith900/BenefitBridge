@@ -10,10 +10,31 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { deleteUser, type User } from 'firebase/auth';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import type { UserProfile } from '../types/user';
 
 const USERS_COLLECTION = 'users';
+
+function stripUndefinedFields<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  const cleaned: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned as Partial<T>;
+}
+
+function isTransientFirestoreError(err: unknown): boolean {
+  if (!err || typeof err !== 'object' || !('code' in err)) return false;
+  const code = String((err as { code: unknown }).code);
+  return (
+    code === 'unavailable' ||
+    code === 'unauthenticated' ||
+    code === 'permission-denied' ||
+    code === 'deadline-exceeded'
+  );
+}
 
 export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   const docRef = doc(db, USERS_COLLECTION, uid);
@@ -29,21 +50,45 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
 export async function createUserProfile(uid: string, data: Omit<UserProfile, 'createdAt' | 'updatedAt'>): Promise<void> {
   const docRef = doc(db, USERS_COLLECTION, uid);
   const now = Date.now();
-  
-  await setDoc(docRef, {
+  const payload = stripUndefinedFields({
     ...data,
+    uid,
     createdAt: now,
     updatedAt: now,
   });
+
+  await setDoc(docRef, payload);
 }
 
 export async function updateUserProfile(uid: string, data: Partial<UserProfile>): Promise<void> {
   const docRef = doc(db, USERS_COLLECTION, uid);
-  
-  await setDoc(docRef, {
-    ...data,
-    updatedAt: Date.now(),
-  }, { merge: true });
+  const now = Date.now();
+
+  const writeProfile = async () => {
+    const existingSnap = await getDoc(docRef);
+    const payload = stripUndefinedFields({
+      ...data,
+      uid,
+      ...(existingSnap.exists() ? {} : { createdAt: now }),
+      updatedAt: now,
+    });
+    await setDoc(docRef, payload, { merge: true });
+  };
+
+  try {
+    if (auth.currentUser && auth.currentUser.uid === uid) {
+      await auth.currentUser.getIdToken();
+    }
+    await writeProfile();
+  } catch (err) {
+    if (!isTransientFirestoreError(err)) {
+      throw err;
+    }
+    if (auth.currentUser && auth.currentUser.uid === uid) {
+      await auth.currentUser.getIdToken(true).catch(() => undefined);
+    }
+    await writeProfile();
+  }
 }
 
 async function deleteCollectionByUid(collectionName: string, uid: string): Promise<void> {

@@ -22,121 +22,139 @@ import {
 import { Logo } from '../components/Logo';
 import { ContactSupportModal } from '../components/ContactSupportModal';
 import { HeroVisual } from '../components/landing/HeroVisual';
+import { LanguageSelector } from '../components/LanguageSelector';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
+import { useLanguage } from '../hooks/useLanguage';
+import type { TranslationKey } from '../i18n/translations';
 
-const COVERAGE_METRICS = [
+const COVERAGE_METRICS: Array<{
+  labelKey: TranslationKey;
+  valueKey: TranslationKey;
+  detailKey: TranslationKey;
+}> = [
   {
-    label: 'Scheme Coverage',
-    value: 'Central & State',
-    detail: 'myScheme, NSP, MahaDBT, PM-KISAN & NHA',
+    labelKey: 'landing.metric1.label',
+    valueKey: 'landing.metric1.value',
+    detailKey: 'landing.metric1.detail',
   },
   {
-    label: 'Eligibility Engine',
-    value: 'Rule-Verified',
-    detail: 'Deterministic income, state & category checks',
+    labelKey: 'landing.metric2.label',
+    valueKey: 'landing.metric2.value',
+    detailKey: 'landing.metric2.detail',
   },
   {
-    label: 'Document Vault',
-    value: '100+ Doc Types',
-    detail: 'Encrypted PDF, JPG, PNG & WebP storage',
+    labelKey: 'landing.metric3.label',
+    valueKey: 'landing.metric3.value',
+    detailKey: 'landing.metric3.detail',
   },
   {
-    label: 'Citizen Access',
-    value: '₹0 Platform Fee',
-    detail: 'Direct official portal links, zero middlemen',
+    labelKey: 'landing.metric4.label',
+    valueKey: 'landing.metric4.value',
+    detailKey: 'landing.metric4.detail',
   },
 ];
 
-const WORKFLOW_STEPS = [
+const WORKFLOW_STEPS: Array<{
+  index: string;
+  titleKey: TranslationKey;
+  descKey: TranslationKey;
+  metaKey: TranslationKey;
+  icon: typeof UserCheck;
+}> = [
   {
     index: '01',
-    title: 'Build Your Eligibility Profile',
-    description:
-      'Set annual income, state residency, education, and category once. Deterministic rules evaluate central and state schemes immediately.',
-    meta: 'STATE · INCOME · CATEGORY · EDUCATION',
+    titleKey: 'landing.step1.title',
+    descKey: 'landing.step1.desc',
+    metaKey: 'landing.step1.meta',
     icon: UserCheck,
   },
   {
     index: '02',
-    title: 'Verify in Document Vault',
-    description:
-      'Store Income, Caste, and Domicile Certificates, Marksheets, and Bank Passbooks with automated format and 700 KB readiness checks.',
-    meta: 'PDF / JPG / PNG / WEBP · ≤ 700 KB',
+    titleKey: 'landing.step2.title',
+    descKey: 'landing.step2.desc',
+    metaKey: 'landing.step2.meta',
     icon: FileCheck2,
   },
   {
     index: '03',
-    title: 'AI Case Manager & Autofill',
-    description:
-      'Inspects your Vault documents, flags missing proofs and upcoming deadlines, explains scheme rules, and prepares structured autofill packets.',
-    meta: 'PROOF AUDIT · DEADLINES · AUTOFILL',
+    titleKey: 'landing.step3.title',
+    descKey: 'landing.step3.desc',
+    metaKey: 'landing.step3.meta',
     icon: Bot,
   },
 ];
 
-const SCHEME_CATEGORIES = [
+const SCHEME_CATEGORIES: Array<{
+  code: string;
+  titleKey: TranslationKey;
+  icon: typeof GraduationCap;
+  descKey: TranslationKey;
+  criteriaTags: string[];
+  highlightKey: TranslationKey;
+}> = [
   {
     code: '01',
-    title: 'Higher Education Scholarships',
+    titleKey: 'landing.cat1.title',
     icon: GraduationCap,
-    description:
-      'NSP Post-Matric, MahaDBT, PM YASASVI, NMMS merit scholarships, and NSFDC concessional loans.',
+    descKey: 'landing.cat1.desc',
     criteriaTags: ['INCOME ≤ ₹2.5L–₹8L', 'CLASS 9 TO PG', 'UP TO ₹1,25,000/YR'],
-    highlight: 'Tuition + Maintenance',
+    highlightKey: 'landing.cat1.highlight',
   },
   {
     code: '02',
-    title: 'Farmer & Rural Support',
+    titleKey: 'landing.cat2.title',
     icon: Sprout,
-    description:
-      'PM-KISAN income transfers, PMFBY crop insurance, Kisan Credit Card financing, and PMAY-Gramin housing.',
+    descKey: 'landing.cat2.desc',
     criteriaTags: ['₹6,000/YR DBT', '1.5%–2% CROP CAP', '4% KCC CREDIT'],
-    highlight: 'DBT & Crop Cover',
+    highlightKey: 'landing.cat2.highlight',
   },
   {
     code: '03',
-    title: 'Healthcare & Maternal Welfare',
+    titleKey: 'landing.cat3.title',
     icon: HeartPulse,
-    description:
-      'Cashless hospitalization under Ayushman Bharat PM-JAY alongside ESIC medical cover for workers and families.',
+    descKey: 'landing.cat3.desc',
     criteriaTags: ['₹5,00,000/YR COVER', 'CASHLESS CARE', 'AADHAAR + RATION'],
-    highlight: 'Hospitalization Cover',
+    highlightKey: 'landing.cat3.highlight',
   },
   {
     code: '04',
-    title: 'MSME & Skill Grants',
+    titleKey: 'landing.cat4.title',
     icon: Briefcase,
-    description:
-      'Collateral-free PM Mudra (Shishu) and PM SVANidhi loans, Udyam MSME benefits, and e-Shram worker cover.',
+    descKey: 'landing.cat4.desc',
     criteriaTags: ['UP TO ₹50,000 LOAN', 'ZERO COLLATERAL', '₹2L PMSBY COVER'],
-    highlight: 'Credit & Welfare',
+    highlightKey: 'landing.cat4.highlight',
   },
 ];
 
-const TRUST_PILLARS = [
+const TRUST_PILLARS: Array<{
+  code: string;
+  titleKey: TranslationKey;
+  descKey: TranslationKey;
+  icon: typeof Lock;
+}> = [
   {
     code: '01 / AUTH',
-    title: 'Firebase UID Isolation',
-    description: 'Profiles, applications, and audit logs are strictly scoped to your user ID.',
+    titleKey: 'landing.trust1.title',
+    descKey: 'landing.trust1.desc',
     icon: Lock,
   },
   {
     code: '02 / VAULT',
-    title: 'Owner-Only Storage',
-    description: 'Documents live in per-user Firestore collections guarded by strict security rules.',
+    titleKey: 'landing.trust2.title',
+    descKey: 'landing.trust2.desc',
     icon: Database,
   },
   {
     code: '03 / PROXY',
-    title: 'Server-Side AI Execution',
-    description: 'AI guidance runs through authenticated Cloud Functions with zero exposed keys.',
+    titleKey: 'landing.trust3.title',
+    descKey: 'landing.trust3.desc',
     icon: Server,
   },
   {
     code: '04 / RULES',
-    title: 'Deterministic Matching',
-    description: 'Income, state, and proof requirements are evaluated by auditable rule logic.',
+    titleKey: 'landing.trust4.title',
+    descKey: 'landing.trust4.desc',
     icon: Scale,
   },
 ];
@@ -149,6 +167,7 @@ export function Landing() {
   const location = useLocation();
   const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
 
@@ -202,40 +221,42 @@ export function Landing() {
                 href="#how-it-works"
                 className="px-3.5 py-1.5 rounded-full text-[13px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33] transition-colors whitespace-nowrap"
               >
-                How It Works
+                {t('landing.nav.howItWorks')}
               </a>
               <a
                 href="#scheme-coverage"
                 className="px-3.5 py-1.5 rounded-full text-[13px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33] transition-colors whitespace-nowrap"
               >
-                Schemes
+                {t('landing.nav.schemes')}
               </a>
               <a
                 href="#document-vault"
                 className="px-3.5 py-1.5 rounded-full text-[13px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33] transition-colors whitespace-nowrap"
               >
-                Document Vault
+                {t('landing.nav.documentVault')}
               </a>
               <a
                 href="#privacy"
                 className="px-3.5 py-1.5 rounded-full text-[13px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33] transition-colors whitespace-nowrap"
               >
-                Security
+                {t('landing.nav.security')}
               </a>
               <Link
                 to="/about"
                 className="px-3.5 py-1.5 rounded-full text-[13px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33] transition-colors whitespace-nowrap"
               >
-                About
+                {t('landing.nav.about')}
               </Link>
             </nav>
 
             {/* Actions */}
             <div className="flex items-center gap-2 shrink-0">
+              <LanguageSelector align="right" />
+
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                aria-label={theme === 'dark' ? t('common.switchToLight') : t('common.switchToDark')}
                 className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] hover:border-[#0F172A]/20 dark:hover:border-white/20 transition-colors cursor-pointer"
               >
                 {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -247,7 +268,7 @@ export function Landing() {
                   onClick={() => navigate('/login')}
                   className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-lg text-[13px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#FFFFFF] dark:hover:bg-[#111827] border border-transparent hover:border-[#E5E7EB] dark:hover:border-white/[0.08] transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Sign In
+                  {t('landing.nav.signIn')}
                 </button>
               )}
 
@@ -256,13 +277,13 @@ export function Landing() {
                 onClick={() => navigate(workspacePath)}
                 className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold bg-[#047857] hover:bg-[#065F46] dark:bg-[#10B981] dark:hover:bg-[#059669] text-white dark:text-[#090D16] shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
               >
-                {user ? 'Go to Dashboard' : 'Create Account'}
+                {user ? t('landing.nav.goToDashboard') : t('landing.nav.createAccount')}
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
               <button
                 type="button"
-                aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-label={mobileMenuOpen ? t('nav.closeMenu') : t('nav.openMenu')}
                 className="lg:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F8FAFC] cursor-pointer"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
               >
@@ -281,35 +302,35 @@ export function Landing() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="block px-3 py-2 rounded-lg text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#FFFFFF] dark:hover:bg-[#111827]"
               >
-                How It Works
+                {t('landing.nav.howItWorks')}
               </a>
               <a
                 href="#scheme-coverage"
                 onClick={() => setMobileMenuOpen(false)}
                 className="block px-3 py-2 rounded-lg text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#FFFFFF] dark:hover:bg-[#111827]"
               >
-                Schemes
+                {t('landing.nav.schemes')}
               </a>
               <a
                 href="#document-vault"
                 onClick={() => setMobileMenuOpen(false)}
                 className="block px-3 py-2 rounded-lg text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#FFFFFF] dark:hover:bg-[#111827]"
               >
-                Document Vault
+                {t('landing.nav.documentVault')}
               </a>
               <a
                 href="#privacy"
                 onClick={() => setMobileMenuOpen(false)}
                 className="block px-3 py-2 rounded-lg text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#FFFFFF] dark:hover:bg-[#111827]"
               >
-                Security
+                {t('landing.nav.security')}
               </a>
               <Link
                 to="/about"
                 onClick={() => setMobileMenuOpen(false)}
                 className="block px-3 py-2 rounded-lg text-sm font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#FFFFFF] dark:hover:bg-[#111827]"
               >
-                About
+                {t('landing.nav.about')}
               </Link>
             </div>
             <div className="sm:hidden pt-2 border-t border-[#E5E7EB] dark:border-white/[0.08] flex flex-col gap-2">
@@ -322,7 +343,7 @@ export function Landing() {
                   }}
                   className="w-full px-4 py-2.5 rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC] text-center"
                 >
-                  Sign In
+                  {t('landing.nav.signIn')}
                 </button>
               )}
               <button
@@ -333,7 +354,7 @@ export function Landing() {
                 }}
                 className="w-full px-4 py-2.5 rounded-lg bg-[#047857] hover:bg-[#065F46] dark:bg-[#10B981] dark:hover:bg-[#059669] text-white dark:text-[#090D16] text-sm font-semibold text-center"
               >
-                {user ? 'Go to Dashboard' : 'Create Account'}
+                {user ? t('landing.nav.goToDashboard') : t('landing.nav.createAccount')}
               </button>
             </div>
           </div>
@@ -350,19 +371,19 @@ export function Landing() {
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] max-w-full">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#047857] dark:bg-[#10B981] shrink-0" />
                   <span className="font-mono text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-[#0F172A] dark:text-[#F8FAFC] truncate">
-                    Verified Public Welfare &amp; Scholarship Navigator
+                    {t('landing.hero.eyebrow')}
                   </span>
                 </div>
 
-                <h1 className="font-display text-[clamp(2rem,3.9vw,3.45rem)] leading-[1.08] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                  Every eligible scheme and scholarship, matched to your{' '}
-                  <span className="text-[#047857] dark:text-[#10B981]">verified profile.</span>
+                <h1 className="font-display text-[clamp(2rem,3.9vw,3.45rem)] leading-[1.12] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                  {t('landing.hero.titlePrefix')}{' '}
+                  <span className="text-[#047857] dark:text-[#10B981]">
+                    {t('landing.hero.titleHighlight')}
+                  </span>
                 </h1>
 
                 <p className="text-base sm:text-[17px] leading-relaxed text-[#475569] dark:text-[#94A3B8] max-w-2xl">
-                  BenefitBridge checks official eligibility rules across central and state welfare
-                  programs, stores your proofs in an encrypted Document Vault, and prepares each
-                  application directly without middlemen.
+                  {t('landing.hero.subtitle')}
                 </p>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
@@ -371,7 +392,7 @@ export function Landing() {
                     onClick={() => navigate(workspacePath)}
                     className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg text-sm font-semibold bg-[#047857] hover:bg-[#065F46] dark:bg-[#10B981] dark:hover:bg-[#059669] text-white dark:text-[#090D16] transition-colors cursor-pointer"
                   >
-                    Start Eligibility Check
+                    {t('landing.hero.primaryCta')}
                     <ArrowRight className="w-4 h-4" />
                   </button>
 
@@ -380,17 +401,17 @@ export function Landing() {
                     onClick={() => scrollToSection('scheme-coverage')}
                     className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg text-sm font-semibold border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#0F172A]/30 dark:hover:border-white/20 transition-colors cursor-pointer"
                   >
-                    Explore Schemes
+                    {t('landing.hero.secondaryCta')}
                   </button>
                 </div>
 
                 <div className="pt-3 border-t border-[#E5E7EB] dark:border-white/[0.08] flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#475569] dark:text-[#94A3B8]">
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#047857] dark:text-[#10B981] shrink-0" />
-                    myscheme.gov.in &amp; scholarships.gov.in sources
+                    {t('landing.hero.sources')}
                   </span>
                   <span className="font-mono text-[11px] text-[#B45309] dark:text-amber-400">
-                    Direct Portal Access · Zero Fees
+                    {t('landing.hero.zeroFees')}
                   </span>
                 </div>
               </div>
@@ -412,17 +433,17 @@ export function Landing() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[#E5E7EB] dark:bg-white/[0.08] border-x border-[#E5E7EB] dark:border-white/[0.08]">
               {COVERAGE_METRICS.map((metric) => (
                 <div
-                  key={metric.label}
+                  key={metric.labelKey}
                   className="bg-[#FFFFFF] dark:bg-[#111827] p-5 sm:p-6"
                 >
                   <p className="font-mono text-[11px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-                    {metric.label}
+                    {t(metric.labelKey)}
                   </p>
                   <p className="mt-1 text-lg font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
-                    {metric.value}
+                    {t(metric.valueKey)}
                   </p>
                   <p className="mt-0.5 text-xs text-[#475569] dark:text-[#94A3B8]">
-                    {metric.detail}
+                    {t(metric.detailKey)}
                   </p>
                 </div>
               ))}
@@ -436,15 +457,14 @@ export function Landing() {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
               <div>
                 <p className="font-mono text-xs uppercase tracking-wider text-[#047857] dark:text-[#10B981] mb-1.5">
-                  Case Workflow
+                  {t('landing.workflow.eyebrow')}
                 </p>
-                <h2 className="font-display text-[clamp(1.65rem,2.8vw,2.35rem)] leading-[1.12] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                  From profile to approved application.
+                <h2 className="font-display text-[clamp(1.65rem,2.8vw,2.35rem)] leading-[1.18] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                  {t('landing.workflow.title')}
                 </h2>
               </div>
               <p className="text-sm text-[#475569] dark:text-[#94A3B8] max-w-md">
-                Deterministic rule checks paired with encrypted document readiness and AI case
-                tracking.
+                {t('landing.workflow.subtitle')}
               </p>
             </div>
 
@@ -465,16 +485,16 @@ export function Landing() {
                         <Icon className="w-4 h-4 text-[#475569] dark:text-[#94A3B8]" />
                       </div>
                       <h3 className="text-base font-semibold text-[#0F172A] dark:text-[#F8FAFC] mb-2">
-                        {step.title}
+                        {t(step.titleKey)}
                       </h3>
                       <p className="text-sm leading-relaxed text-[#475569] dark:text-[#94A3B8]">
-                        {step.description}
+                        {t(step.descKey)}
                       </p>
                     </div>
 
                     <div className="mt-5 pt-3 border-t border-[#E5E7EB] dark:border-white/[0.08]">
                       <span className="font-mono text-[11px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-                        {step.meta}
+                        {t(step.metaKey)}
                       </span>
                     </div>
                   </div>
@@ -493,10 +513,10 @@ export function Landing() {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
               <div>
                 <p className="font-mono text-xs uppercase tracking-wider text-[#047857] dark:text-[#10B981] mb-1.5">
-                  Scheme Coverage
+                  {t('landing.schemes.eyebrow')}
                 </p>
-                <h2 className="font-display text-[clamp(1.65rem,2.8vw,2.35rem)] leading-[1.12] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                  Core welfare &amp; scholarship categories.
+                <h2 className="font-display text-[clamp(1.65rem,2.8vw,2.35rem)] leading-[1.18] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                  {t('landing.schemes.title')}
                 </h2>
               </div>
               <button
@@ -504,7 +524,7 @@ export function Landing() {
                 onClick={() => navigate(user ? '/opportunities' : '/signup')}
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#047857] hover:text-[#065F46] dark:text-[#10B981] dark:hover:text-emerald-300 transition-colors cursor-pointer shrink-0 self-start md:self-auto"
               >
-                Explore full catalog
+                {t('landing.schemes.exploreCta')}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -525,21 +545,21 @@ export function Landing() {
                           </div>
                           <div className="min-w-0">
                             <span className="font-mono text-[10px] text-[#475569] dark:text-[#94A3B8] block">
-                              CATEGORY {category.code}
+                              {t('landing.cat.label')} {category.code}
                             </span>
                             <h3 className="text-base font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                              {category.title}
+                              {t(category.titleKey)}
                             </h3>
                           </div>
                         </div>
 
                         <span className="font-mono text-[11px] text-[#B45309] dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded shrink-0">
-                          {category.highlight}
+                          {t(category.highlightKey)}
                         </span>
                       </div>
 
                       <p className="text-sm leading-relaxed text-[#475569] dark:text-[#94A3B8] mb-4">
-                        {category.description}
+                        {t(category.descKey)}
                       </p>
                     </div>
 
@@ -566,15 +586,14 @@ export function Landing() {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
               <div>
                 <p className="font-mono text-xs uppercase tracking-wider text-[#047857] dark:text-[#10B981] mb-1.5">
-                  Trust &amp; Governance
+                  {t('landing.trust.eyebrow')}
                 </p>
-                <h2 className="font-display text-[clamp(1.65rem,2.8vw,2.35rem)] leading-[1.12] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                  Citizen-owned data. Auditable rules.
+                <h2 className="font-display text-[clamp(1.65rem,2.8vw,2.35rem)] leading-[1.18] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                  {t('landing.trust.title')}
                 </h2>
               </div>
               <p className="text-sm text-[#475569] dark:text-[#94A3B8] max-w-md">
-                Identity proofs remain strictly isolated to your authenticated workspace with zero
-                black-box eligibility decisions.
+                {t('landing.trust.subtitle')}
               </p>
             </div>
 
@@ -593,10 +612,10 @@ export function Landing() {
                       <Icon className="w-4 h-4 text-[#047857] dark:text-[#10B981]" />
                     </div>
                     <h3 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] mb-1.5">
-                      {pillar.title}
+                      {t(pillar.titleKey)}
                     </h3>
                     <p className="text-xs leading-relaxed text-[#475569] dark:text-[#94A3B8]">
-                      {pillar.description}
+                      {t(pillar.descKey)}
                     </p>
                   </div>
                 );
@@ -620,33 +639,32 @@ export function Landing() {
                 </span>
               </div>
               <p className="text-xs text-[#475569] dark:text-[#94A3B8] max-w-md">
-                Civic eligibility navigation, encrypted document readiness, and case management for
-                Indian students and citizens.
+                {t('landing.footer.tagline')}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-[#475569] dark:text-[#94A3B8]">
               <a href="#how-it-works" className="hover:text-[#0F172A] dark:hover:text-[#F8FAFC]">
-                How It Works
+                {t('landing.footer.howItWorks')}
               </a>
               <a href="#scheme-coverage" className="hover:text-[#0F172A] dark:hover:text-[#F8FAFC]">
-                Scheme Coverage
+                {t('landing.footer.schemeCoverage')}
               </a>
               <Link to="/about" className="hover:text-[#0F172A] dark:hover:text-[#F8FAFC]">
-                About
+                {t('landing.footer.about')}
               </Link>
               <Link to="/privacy" className="hover:text-[#0F172A] dark:hover:text-[#F8FAFC]">
-                Privacy Policy
+                {t('landing.footer.privacy')}
               </Link>
               <Link to="/terms" className="hover:text-[#0F172A] dark:hover:text-[#F8FAFC]">
-                Terms
+                {t('landing.footer.terms')}
               </Link>
               <button
                 type="button"
                 onClick={() => setSupportOpen(true)}
                 className="hover:text-[#0F172A] dark:hover:text-[#F8FAFC] cursor-pointer"
               >
-                Support
+                {t('landing.footer.support')}
               </button>
             </div>
           </div>
@@ -656,7 +674,7 @@ export function Landing() {
               &copy; {new Date().getFullYear()} BenefitBridge
             </p>
             <p className="text-sm text-[#475569] dark:text-[#94A3B8]">
-              Built with 💚 in India
+              {t('landing.footer.builtInIndia')}
             </p>
           </div>
         </div>

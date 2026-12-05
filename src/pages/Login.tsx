@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useAuth } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
 import { auth } from '../lib/firebase';
 import { getFirebaseAuthErrorMessage } from '../lib/authErrors';
 import { AuthEditorialLayout } from '../components/auth/AuthEditorialLayout';
@@ -24,6 +25,7 @@ interface LocationState {
 
 export function Login() {
   const { signInWithGoogle } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -43,7 +45,7 @@ export function Login() {
   const handleEmailLogin = async (e: FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
-      setError('Please fill in all fields');
+      setError(t('auth.fillAllFields'));
       return;
     }
 
@@ -75,20 +77,22 @@ export function Login() {
   return (
     <AuthEditorialLayout
       mode="signin"
-      sessionLabel="Session · Verified Citizen Access"
-      heading="Sign in to your workspace."
-      subheading="Resume your eligibility checks, document proofs, and active scheme applications."
-      switchPrompt="New to BenefitBridge?"
-      switchActionLabel="Create an account"
+      sessionLabel={t('auth.login.sessionLabel')}
+      heading={t('auth.login.heading')}
+      subheading={t('auth.login.subheading')}
+      switchPrompt={t('auth.login.switchPrompt')}
+      switchActionLabel={t('auth.login.switchAction')}
       switchTo="/signup"
-      companionEyebrow="Workspace Access · Citizen Case Manager"
+      companionEyebrow={t('auth.login.companionEyebrow')}
       companionHeading={
         <>
-          Your verified proofs and scheme rules,{' '}
-          <span className="text-[#047857] dark:text-[#10B981]">ready when you return.</span>
+          {t('auth.login.companionHeadingPrefix')}{' '}
+          <span className="text-[#047857] dark:text-[#10B981]">
+            {t('auth.login.companionHeadingHighlight')}
+          </span>
         </>
       }
-      companionDescription="Pick up directly inside your UID-isolated workspace with deterministic rule checks, Document Vault readiness, and server-proxied AI guidance."
+      companionDescription={t('auth.login.companionDesc')}
     >
       <AuthErrorBanner message={error} />
 
@@ -104,8 +108,8 @@ export function Login() {
 
         <div className="pt-1">
           <AuthPrimaryButton
-            label="Sign In"
-            loadingLabel="Signing in..."
+            label={t('auth.login.submit')}
+            loadingLabel={t('auth.login.submitting')}
             isLoading={loading}
           />
         </div>
@@ -116,7 +120,7 @@ export function Login() {
       <GoogleAuthButton
         onClick={handleGoogle}
         disabled={loading}
-        label="Continue with Google"
+        label={t('auth.continueWithGoogle')}
       />
     </AuthEditorialLayout>
   );

@@ -20,25 +20,29 @@ import {
 import { cn } from '../lib/utils';
 import { prefetchRoute } from '../lib/routePrefetch';
 import { useTheme } from '../hooks/useTheme';
+import { useLanguage } from '../hooks/useLanguage';
 import { Logo } from './Logo';
 import { ContactSupportModal } from './ContactSupportModal';
+import { LanguageSelector } from './LanguageSelector';
+import type { TranslationKey } from '../i18n/translations';
 
-const WORKSPACE_NAV = [
-  { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-  { name: 'Opportunities', path: '/opportunities', icon: Compass },
-  { name: 'Applications', path: '/applications', icon: FolderKanban },
-  { name: 'Tasks', path: '/tasks', icon: ListTodo },
+const WORKSPACE_NAV: Array<{ nameKey: TranslationKey; path: string; icon: typeof LayoutDashboard }> = [
+  { nameKey: 'nav.dashboard', path: '/dashboard', icon: LayoutDashboard },
+  { nameKey: 'nav.opportunities', path: '/opportunities', icon: Compass },
+  { nameKey: 'nav.applications', path: '/applications', icon: FolderKanban },
+  { nameKey: 'nav.tasks', path: '/tasks', icon: ListTodo },
 ];
 
-const RECORDS_NAV = [
-  { name: 'Document Vault', path: '/vault', icon: ShieldCheck },
-  { name: 'Audit Log', path: '/audit', icon: Activity },
-  { name: 'Profile', path: '/profile', icon: User },
+const RECORDS_NAV: Array<{ nameKey: TranslationKey; path: string; icon: typeof LayoutDashboard }> = [
+  { nameKey: 'nav.documentVault', path: '/vault', icon: ShieldCheck },
+  { nameKey: 'nav.auditLog', path: '/audit', icon: Activity },
+  { nameKey: 'nav.profile', path: '/profile', icon: User },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, userProfile, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -47,7 +51,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const displayName =
     userProfile?.displayName ||
     user?.displayName ||
-    (user?.email ? user.email.split('@')[0] : 'Citizen');
+    (user?.email ? user.email.split('@')[0] : t('common.citizen'));
   const avatarInitial = (userProfile?.displayName || user?.email || 'U')
     .charAt(0)
     .toUpperCase();
@@ -62,7 +66,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   };
 
   const renderNavButton = (
-    item: { name: string; path: string; icon: typeof LayoutDashboard },
+    item: { nameKey: TranslationKey; path: string; icon: typeof LayoutDashboard },
     mobile = false
   ) => {
     const isActive = location.pathname === item.path;
@@ -98,7 +102,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               : 'text-[#475569] dark:text-[#94A3B8]'
           )}
         />
-        <span className="truncate">{item.name}</span>
+        <span className="truncate leading-normal">{t(item.nameKey)}</span>
       </button>
     );
   };
@@ -121,10 +125,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </button>
 
         <div className="flex items-center gap-2">
+          <LanguageSelector compact align="right" />
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={theme === 'dark' ? t('common.switchToLight') : t('common.switchToDark')}
             className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#090D16] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] transition-colors cursor-pointer"
           >
             {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -132,7 +137,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-label={mobileMenuOpen ? t('nav.closeMenu') : t('nav.openMenu')}
             className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F8FAFC] cursor-pointer"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -156,12 +161,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
               onClick={(e) => e.stopPropagation()}
             >
               <p className="font-mono text-[10px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] px-3 pt-1 pb-1.5">
-                Workspace
+                {t('nav.workspace')}
               </p>
               {WORKSPACE_NAV.map((item) => renderNavButton(item, true))}
 
               <p className="font-mono text-[10px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] px-3 pt-3 pb-1.5">
-                Records &amp; Account
+                {t('nav.recordsAndAccount')}
               </p>
               {RECORDS_NAV.map((item) => renderNavButton(item, true))}
 
@@ -176,7 +181,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-[#475569] dark:text-[#94A3B8] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33]/60 hover:text-[#0F172A] dark:hover:text-[#F8FAFC] transition-colors text-left w-full cursor-pointer"
               >
                 <LifeBuoy className="w-4 h-4 shrink-0" />
-                Contact Support
+                {t('nav.contactSupport')}
               </button>
 
               <button
@@ -185,7 +190,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-left w-full cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
-                Sign Out
+                {t('nav.signOut')}
               </button>
             </div>
           </motion.div>
@@ -214,7 +219,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <nav aria-label="Sidebar navigation" className="flex-1 px-3 py-4 overflow-y-auto space-y-5">
           <div>
             <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] px-3 mb-1.5">
-              Workspace
+              {t('nav.workspace')}
             </p>
             <div className="space-y-1">
               {WORKSPACE_NAV.map((item) => renderNavButton(item))}
@@ -223,7 +228,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           <div>
             <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] px-3 mb-1.5">
-              Records &amp; Account
+              {t('nav.recordsAndAccount')}
             </p>
             <div className="space-y-1">
               {RECORDS_NAV.map((item) => renderNavButton(item))}
@@ -233,7 +238,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 className="relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-colors text-left w-full cursor-pointer text-[#475569] dark:text-[#94A3B8] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33]/60 hover:text-[#0F172A] dark:hover:text-[#F8FAFC] border border-transparent"
               >
                 <LifeBuoy className="w-4 h-4 shrink-0 text-[#475569] dark:text-[#94A3B8]" />
-                <span className="truncate">Contact Support</span>
+                <span className="truncate leading-normal">{t('nav.contactSupport')}</span>
               </button>
             </div>
           </div>
@@ -255,32 +260,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] bg-[#FFFFFF] dark:bg-[#111827] border border-[#E5E7EB] dark:border-white/[0.08] transition-colors cursor-pointer"
-            >
-              {theme === 'dark' ? (
-                <>
-                  <Sun className="w-3.5 h-3.5" />
-                  <span>Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-3.5 h-3.5" />
-                  <span>Dark</span>
-                </>
-              )}
-            </button>
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === 'dark' ? t('common.switchToLight') : t('common.switchToDark')}
+                className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] bg-[#FFFFFF] dark:bg-[#111827] border border-[#E5E7EB] dark:border-white/[0.08] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {theme === 'dark' ? (
+                  <>
+                    <Sun className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('common.light')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('common.dark')}</span>
+                  </>
+                )}
+              </button>
+
+              <LanguageSelector placement="up" align="right" fullWidth />
+            </div>
 
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-500/30 bg-[#FFFFFF] dark:bg-[#111827] border border-[#E5E7EB] dark:border-white/[0.08] transition-colors cursor-pointer"
+              className="w-full flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-500/30 bg-[#FFFFFF] dark:bg-[#111827] border border-[#E5E7EB] dark:border-white/[0.08] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t('nav.signOut')}</span>
             </button>
           </div>
         </div>

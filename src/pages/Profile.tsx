@@ -9,6 +9,7 @@ import {
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { useAuth } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import {
@@ -51,6 +52,7 @@ import { Layout } from '../components/Layout';
 
 export function Profile() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [documents, setDocuments] = useState<DocumentMetadata[]>([]);
@@ -124,10 +126,10 @@ export function Profile() {
         onboardingCompleted: true,
       };
       await updateUserProfile(user.uid, updatedPayload);
-      setMessage({ type: 'success', text: 'Profile saved. Eligibility matches are now updated.' });
+      setMessage({ type: 'success', text: t('profile.saveSuccess') });
     } catch (err) {
       console.error('Error saving profile:', err);
-      setMessage({ type: 'error', text: 'Failed to save profile. Please try again.' });
+      setMessage({ type: 'error', text: t('profile.saveError') });
     } finally {
       setSaving(false);
     }
@@ -156,22 +158,22 @@ export function Profile() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div>
             <h1 className="font-serif text-3xl text-slate-900 dark:text-white tracking-tight">
-              Eligibility Profile
+              {t('profile.title')}
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-              Every field here powers strict, deterministic matching across Dashboard, Opportunities, and AI Case Manager.
+              {t('profile.subtitle')}
             </p>
           </div>
           <Button onClick={handleSave} disabled={saving}>
             {saving ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Saving...
+                {t('common.saving')}
               </>
             ) : (
               <>
                 <Save className="h-4 w-4 mr-2" />
-                Save Changes
+                {t('common.saveChanges')}
               </>
             )}
           </Button>
@@ -201,11 +203,11 @@ export function Profile() {
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-blue-600" />
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Profile Completeness
+                  {t('profile.completeness')}
                 </h2>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                {completeness.completedCount} of {completeness.totalCount} core eligibility fields completed
+                {completeness.completedCount} {t('profile.completenessOf')} {completeness.totalCount} {t('profile.completenessCount')}
               </p>
             </div>
             <div className="font-mono text-2xl font-bold text-blue-600 dark:text-blue-400">
@@ -223,7 +225,7 @@ export function Profile() {
           {completeness.missingFields.length > 0 && (
             <div className="mt-4">
               <p className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-2">
-                Complete these fields to unlock more exact matches:
+                {t('profile.missingHint')}
               </p>
               <div className="flex flex-wrap gap-2">
                 {completeness.missingFields.map((f) => (
@@ -245,21 +247,21 @@ export function Profile() {
             <div className="flex items-center gap-2.5 mb-5">
               <User className="h-5 w-5 text-blue-600" />
               <h2 className="font-serif text-xl text-slate-900 dark:text-white">
-                Identity & Location
+                {t('profile.section1')}
               </h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
-                <label className={labelClassName}>Full Name</label>
+                <label className={labelClassName}>{t('profile.fullName')}</label>
                 <Input
                   value={profile?.fullName || profile?.displayName || ''}
                   onChange={(e) => handleFieldChange('fullName', e.target.value)}
-                  placeholder="Your full name"
+                  placeholder={t('profile.fullName')}
                 />
               </div>
               <div>
-                <label className={labelClassName}>Date of Birth</label>
+                <label className={labelClassName}>{t('profile.dob')}</label>
                 <Input
                   type="date"
                   value={profile?.dateOfBirth || ''}
@@ -267,13 +269,13 @@ export function Profile() {
                 />
               </div>
               <div>
-                <label className={labelClassName}>Gender</label>
+                <label className={labelClassName}>{t('profile.gender')}</label>
                 <select
                   value={profile?.gender || ''}
                   onChange={(e) => handleFieldChange('gender', e.target.value)}
                   className={selectClassName}
                 >
-                  <option value="">Select gender</option>
+                  <option value="">{t('profile.gender')}</option>
                   {GENDERS.map((g) => (
                     <option key={g} value={g}>
                       {g}
@@ -282,13 +284,13 @@ export function Profile() {
                 </select>
               </div>
               <div>
-                <label className={labelClassName}>State / UT</label>
+                <label className={labelClassName}>{t('profile.state')}</label>
                 <select
                   value={profile?.state || ''}
                   onChange={(e) => handleFieldChange('state', e.target.value)}
                   className={selectClassName}
                 >
-                  <option value="">Select state / UT</option>
+                  <option value="">{t('profile.state')}</option>
                   {INDIAN_STATES_AND_UTS.map((s) => (
                     <option key={s.code} value={s.code}>
                       {s.name} ({s.code})
@@ -297,13 +299,13 @@ export function Profile() {
                 </select>
               </div>
               <div>
-                <label className={labelClassName}>Area Type</label>
+                <label className={labelClassName}>{t('profile.areaType')}</label>
                 <select
                   value={profile?.areaType || profile?.ruralUrban || ''}
                   onChange={(e) => handleFieldChange('areaType', e.target.value)}
                   className={selectClassName}
                 >
-                  <option value="">Select area type</option>
+                  <option value="">{t('profile.areaType')}</option>
                   {AREA_TYPES.map((a) => (
                     <option key={a} value={a}>
                       {a}
@@ -312,13 +314,13 @@ export function Profile() {
                 </select>
               </div>
               <div>
-                <label className={labelClassName}>Marital Status</label>
+                <label className={labelClassName}>{t('profile.maritalStatus')}</label>
                 <select
                   value={profile?.maritalStatus || ''}
                   onChange={(e) => handleFieldChange('maritalStatus', e.target.value)}
                   className={selectClassName}
                 >
-                  <option value="">Select marital status</option>
+                  <option value="">{t('profile.maritalStatus')}</option>
                   {MARITAL_STATUSES.map((m) => (
                     <option key={m} value={m}>
                       {m}
@@ -327,7 +329,7 @@ export function Profile() {
                 </select>
               </div>
               <div>
-                <label className={labelClassName}>District</label>
+                <label className={labelClassName}>{t('profile.district')}</label>
                 <Input
                   value={profile?.district || ''}
                   onChange={(e) => handleFieldChange('district', e.target.value)}
@@ -335,7 +337,7 @@ export function Profile() {
                 />
               </div>
               <div>
-                <label className={labelClassName}>PIN Code</label>
+                <label className={labelClassName}>{t('profile.pinCode')}</label>
                 <Input
                   value={profile?.pinCode || ''}
                   onChange={(e) => handleFieldChange('pinCode', e.target.value)}
@@ -343,7 +345,7 @@ export function Profile() {
                 />
               </div>
               <div>
-                <label className={labelClassName}>Contact Number</label>
+                <label className={labelClassName}>{t('profile.contactNumber')}</label>
                 <Input
                   value={profile?.contactNumber || ''}
                   onChange={(e) => handleFieldChange('contactNumber', e.target.value)}
@@ -358,19 +360,19 @@ export function Profile() {
             <div className="flex items-center gap-2.5 mb-5">
               <IndianRupee className="h-5 w-5 text-emerald-600" />
               <h2 className="font-serif text-xl text-slate-900 dark:text-white">
-                Category & Financial Details
+                {t('profile.section2')}
               </h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
-                <label className={labelClassName}>Social Category</label>
+                <label className={labelClassName}>{t('profile.socialCategory')}</label>
                 <select
                   value={profile?.category || ''}
                   onChange={(e) => handleFieldChange('category', e.target.value)}
                   className={selectClassName}
                 >
-                  <option value="">Select category</option>
+                  <option value="">{t('profile.socialCategory')}</option>
                   {SOCIAL_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -379,7 +381,7 @@ export function Profile() {
                 </select>
               </div>
               <div>
-                <label className={labelClassName}>Annual Family Income (INR)</label>
+                <label className={labelClassName}>{t('profile.annualIncome')}</label>
                 <Input
                   type="number"
                   min={0}
@@ -396,7 +398,7 @@ export function Profile() {
               </div>
               {profile?.hasDisability && (
                 <div>
-                  <label className={labelClassName}>Disability Percentage (%)</label>
+                  <label className={labelClassName}>{t('profile.disabilityPct')}</label>
                   <Input
                     type="number"
                     min={1}
@@ -426,7 +428,7 @@ export function Profile() {
                   onChange={(e) => handleFieldChange('isBpl', e.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
-                <span className="text-sm text-slate-700 dark:text-slate-300">BPL Card Holder</span>
+                <span className="text-sm text-slate-700 dark:text-slate-300">{t('profile.isBpl')}</span>
               </label>
 
               <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
@@ -436,7 +438,7 @@ export function Profile() {
                   onChange={(e) => handleFieldChange('isMinority', e.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
-                <span className="text-sm text-slate-700 dark:text-slate-300">Minority Community</span>
+                <span className="text-sm text-slate-700 dark:text-slate-300">{t('profile.isMinority')}</span>
               </label>
 
               <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
@@ -446,7 +448,7 @@ export function Profile() {
                   onChange={(e) => handleFieldChange('hasDisability', e.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
-                <span className="text-sm text-slate-700 dark:text-slate-300">Person with Disability</span>
+                <span className="text-sm text-slate-700 dark:text-slate-300">{t('profile.hasDisability')}</span>
               </label>
             </div>
           </div>
@@ -456,19 +458,19 @@ export function Profile() {
             <div className="flex items-center gap-2.5 mb-5">
               <GraduationCap className="h-5 w-5 text-indigo-600" />
               <h2 className="font-serif text-xl text-slate-900 dark:text-white">
-                Education & Livelihood
+                {t('profile.section3')}
               </h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
-                <label className={labelClassName}>Primary Role</label>
+                <label className={labelClassName}>{t('profile.primaryRole')}</label>
                 <select
                   value={profile?.primaryRole || ''}
                   onChange={(e) => handleFieldChange('primaryRole', e.target.value)}
                   className={selectClassName}
                 >
-                  <option value="">Select primary role</option>
+                  <option value="">{t('profile.primaryRole')}</option>
                   {PRIMARY_ROLES.map((r) => (
                     <option key={r} value={r}>
                       {r}
@@ -477,13 +479,13 @@ export function Profile() {
                 </select>
               </div>
               <div>
-                <label className={labelClassName}>Education Level</label>
+                <label className={labelClassName}>{t('profile.educationLevel')}</label>
                 <select
                   value={profile?.educationLevel || ''}
                   onChange={(e) => handleFieldChange('educationLevel', e.target.value)}
                   className={selectClassName}
                 >
-                  <option value="">Select education level</option>
+                  <option value="">{t('profile.educationLevel')}</option>
                   {EDUCATION_LEVELS.map((lvl) => (
                     <option key={lvl} value={lvl}>
                       {lvl}
@@ -492,22 +494,22 @@ export function Profile() {
                 </select>
               </div>
               <div>
-                <label className={labelClassName}>Institution Type</label>
+                <label className={labelClassName}>{t('profile.institutionType')}</label>
                 <select
                   value={profile?.institutionType || ''}
                   onChange={(e) => handleFieldChange('institutionType', e.target.value)}
                   className={selectClassName}
                 >
-                  <option value="">Select institution type</option>
-                  {INSTITUTION_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
+                  <option value="">{t('profile.institutionType')}</option>
+                  {INSTITUTION_TYPES.map((inst) => (
+                    <option key={inst} value={inst}>
+                      {inst}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className={labelClassName}>Last Exam Percentage (%)</label>
+                <label className={labelClassName}>{t('profile.lastExamPct')}</label>
                 <Input
                   type="number"
                   min={0}
@@ -528,7 +530,7 @@ export function Profile() {
                 />
               </div>
               <div>
-                <label className={labelClassName}>Institution / School Name</label>
+                <label className={labelClassName}>{t('profile.institutionName')}</label>
                 <Input
                   value={profile?.institution || ''}
                   onChange={(e) => handleFieldChange('institution', e.target.value)}
@@ -536,7 +538,7 @@ export function Profile() {
                 />
               </div>
               <div>
-                <label className={labelClassName}>Course / Stream</label>
+                <label className={labelClassName}>{t('profile.courseStream')}</label>
                 <Input
                   value={profile?.course || ''}
                   onChange={(e) => handleFieldChange('course', e.target.value)}
@@ -554,7 +556,7 @@ export function Profile() {
                   className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <span className="text-sm text-slate-700 dark:text-slate-300">
-                  Family owns agricultural land
+                  {t('profile.ownsAgriLand')}
                 </span>
               </label>
             </div>
@@ -565,7 +567,7 @@ export function Profile() {
             <div className="flex items-center gap-2.5 mb-4">
               <MapPin className="h-5 w-5 text-violet-600" />
               <h2 className="font-serif text-xl text-slate-900 dark:text-white">
-                Benefit Preferences
+                {t('profile.section4')}
               </h2>
             </div>
 
@@ -592,10 +594,10 @@ export function Profile() {
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
                 <FileText className="h-4 w-4" />
-                <span>{documents.length} document(s) uploaded in Document Vault</span>
+                <span>{documents.length} {t('profile.docsUploadedCount')}</span>
               </div>
               <Button type="submit" disabled={saving}>
-                {saving ? 'Saving...' : 'Save Profile'}
+                {saving ? t('common.saving') : t('profile.saveProfile')}
               </Button>
             </div>
           </div>
@@ -603,18 +605,17 @@ export function Profile() {
 
         {/* Danger Zone */}
         <section
-          aria-label="Danger Zone"
+          aria-label={t('profile.dangerZone')}
           className="mt-8 rounded-2xl bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900/50 p-6 shadow-sm"
         >
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-red-600 dark:text-red-400 mb-1">
                 <AlertTriangle className="h-5 w-5" />
-                <h2 className="font-serif text-xl text-slate-900 dark:text-white">Danger Zone</h2>
+                <h2 className="font-serif text-xl text-slate-900 dark:text-white">{t('profile.dangerZone')}</h2>
               </div>
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                Permanently delete your BenefitBridge account, profile, Document Vault files,
-                applications, and agent history. This action cannot be undone.
+                {t('profile.dangerDesc')}
               </p>
             </div>
             <button
@@ -629,7 +630,7 @@ export function Profile() {
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-red-600 hover:bg-red-700 text-white transition-colors cursor-pointer shrink-0"
             >
               <Trash2 className="h-4 w-4" />
-              <span>Delete Account Permanently</span>
+              <span>{t('profile.deleteAccountBtn')}</span>
             </button>
           </div>
         </section>
@@ -649,7 +650,7 @@ export function Profile() {
                     id="delete-account-title"
                     className="font-serif text-xl text-slate-900 dark:text-white"
                   >
-                    Delete Account Permanently
+                    {t('profile.deleteAccountBtn')}
                   </h3>
                 </div>
                 <button
@@ -663,9 +664,7 @@ export function Profile() {
               </div>
 
               <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
-                This will permanently erase your profile, Document Vault files, tracked
-                applications, tasks, and Agent Workspace history. You will not be able to recover
-                this data.
+                {t('profile.deleteModalDesc')}
               </p>
 
               {deleteError && (
@@ -696,7 +695,7 @@ export function Profile() {
                       onClick={() => setShowDeleteModal(false)}
                       disabled={deleting}
                     >
-                      Cancel
+                      {t('common.cancel')}
                     </Button>
                     <button
                       type="button"
@@ -742,7 +741,7 @@ export function Profile() {
                           <span>Deleting...</span>
                         </>
                       ) : (
-                        <span>Confirm Permanent Delete</span>
+                        <span>{t('profile.confirmDeleteBtn')}</span>
                       )}
                     </button>
                   </div>

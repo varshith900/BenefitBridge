@@ -36,7 +36,7 @@ const STEPS = [
 ];
 
 export function Onboarding() {
-  const { user, userProfile, isOnboarded } = useAuth();
+  const { user, userProfile, isOnboarded, refreshOnboardingStatus } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -94,10 +94,15 @@ export function Onboarding() {
     setError('');
     try {
       await updateUserProfile(user.uid, {
+        uid: user.uid,
+        email: user.email ?? null,
+        displayName: user.displayName ?? null,
         onboardingSkipped: true,
       });
-      window.location.href = '/dashboard';
-    } catch {
+      await refreshOnboardingStatus();
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      console.error('Failed to skip onboarding:', err);
       setError('Could not skip right now. Please try again.');
       setLoading(false);
     }
@@ -119,6 +124,8 @@ export function Onboarding() {
         lastExamPercentage.trim() !== '' ? Number(lastExamPercentage) : undefined;
 
       await updateUserProfile(user.uid, {
+        uid: user.uid,
+        email: user.email ?? null,
         displayName: fullName.trim() || user.displayName || null,
         fullName: fullName.trim() || undefined,
         dateOfBirth: dateOfBirth || undefined,
@@ -143,9 +150,17 @@ export function Onboarding() {
         onboardingCompleted: true,
         onboardingSkipped: false,
       });
-      window.location.href = '/dashboard';
-    } catch {
-      setError('Failed to save your eligibility profile. Please try again.');
+      await refreshOnboardingStatus();
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      console.error('Failed to save eligibility profile:', err);
+      const code =
+        err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
+      if (code === 'permission-denied' || code === 'unauthenticated') {
+        setError('Your session expired or lacks permission. Please sign out and sign in again.');
+      } else {
+        setError('Failed to save your eligibility profile. Please try again.');
+      }
       setLoading(false);
     }
   };

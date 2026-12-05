@@ -41,6 +41,7 @@ interface SpeechRecognitionInstance extends EventTarget {
 type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
 
 interface UseVoiceAgentOptions {
+  locale?: string;
   onFinalTranscript?: (transcript: string) => void;
 }
 
@@ -84,7 +85,38 @@ function selectEnglishVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoic
   return voices.find((v) => v.lang.toLowerCase().startsWith('en')) || null;
 }
 
+function selectVoiceForLocale(
+  voices: SpeechSynthesisVoice[],
+  targetLocale: string,
+): SpeechSynthesisVoice | null {
+  if (!voices.length) return null;
+  const normalized = targetLocale.toLowerCase();
+  const base = normalized.split('-')[0];
+
+  // 1. Exact locale match (cloud voice preferred, then local)
+  const exactMatch =
+    voices.find((v) => v.lang.toLowerCase() === normalized && !v.localService) ||
+    voices.find((v) => v.lang.toLowerCase() === normalized);
+  if (exactMatch) return exactMatch;
+
+  // 2. Base language match (e.g. hi -> hi-IN)
+  const baseMatch =
+    voices.find(
+      (v) =>
+        (v.lang.toLowerCase() === base || v.lang.toLowerCase().startsWith(`${base}-`)) &&
+        !v.localService,
+    ) ||
+    voices.find(
+      (v) => v.lang.toLowerCase() === base || v.lang.toLowerCase().startsWith(`${base}-`),
+    );
+  if (baseMatch) return baseMatch;
+
+  // 3. Graceful fallback to English voice (en-IN preferred)
+  return selectEnglishVoice(voices);
+}
+
 export function useVoiceAgent(options?: UseVoiceAgentOptions) {
+  const targetLocale = options?.locale || 'en-IN';
   const onFinalTranscriptRef = useRef(options?.onFinalTranscript);
   useEffect(() => {
     onFinalTranscriptRef.current = options?.onFinalTranscript;
@@ -167,7 +199,7 @@ export function useVoiceAgent(options?: UseVoiceAgentOptions) {
       recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
         if (event.error === 'language-not-supported' && !langFallbackTriedRef.current) {
           langFallbackTriedRef.current = true;
-          launchRecognition('en-US');
+          launchRecognition(targetLocale !== 'en-IN' ? 'en-IN' : 'en-US');
           return;
         }
 
@@ -204,8 +236,8 @@ export function useVoiceAgent(options?: UseVoiceAgentOptions) {
     };
 
     langFallbackTriedRef.current = false;
-    launchRecognition('en-IN');
-  }, []);
+    launchRecognition(targetLocale);
+  }, [targetLocale]);
 
   const stopSpeaking = useCallback(() => {
     if (!isTtsSupported) return;
@@ -222,7 +254,7 @@ export function useVoiceAgent(options?: UseVoiceAgentOptions) {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(cleanText);
       const voices = window.speechSynthesis.getVoices();
-      const selectedVoice = selectEnglishVoice(voices);
+      const selectedVoice = selectVoiceForLocale(voices, targetLocale);
       if (selectedVoice) {
         utterance.voice = selectedVoice;
         utterance.lang = selectedVoice.lang;
@@ -237,7 +269,7 @@ export function useVoiceAgent(options?: UseVoiceAgentOptions) {
 
       window.speechSynthesis.speak(utterance);
     },
-    [isTtsSupported],
+    [isTtsSupported, targetLocale],
   );
 
   useEffect(() => {

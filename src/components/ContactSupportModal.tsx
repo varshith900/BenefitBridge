@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, LifeBuoy, Loader2, Send, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
 import { submitSupportTicket, type SupportTopic } from '../services/emailService';
+import type { TranslationKey } from '../i18n/translations';
 
 interface ContactSupportModalProps {
   isOpen: boolean;
@@ -9,11 +11,11 @@ interface ContactSupportModalProps {
   source?: string;
 }
 
-const SUPPORT_TOPICS: SupportTopic[] = [
-  'Account & Vault',
-  'Scheme Eligibility',
-  'Technical Issue',
-  'Other',
+const SUPPORT_TOPICS: Array<{ value: SupportTopic; labelKey: TranslationKey }> = [
+  { value: 'Account & Vault', labelKey: 'support.topicAccount' },
+  { value: 'Scheme Eligibility', labelKey: 'support.topicEligibility' },
+  { value: 'Technical Issue', labelKey: 'support.topicTechnical' },
+  { value: 'Other', labelKey: 'support.topicOther' },
 ];
 
 export function ContactSupportModal({
@@ -22,6 +24,7 @@ export function ContactSupportModal({
   source = 'app',
 }: ContactSupportModalProps) {
   const { user, userProfile } = useAuth();
+  const { t } = useLanguage();
 
   const defaultName = userProfile?.displayName || user?.displayName || '';
   const defaultEmail = user?.email || '';
@@ -62,15 +65,15 @@ export function ContactSupportModal({
     setError('');
 
     if (!name.trim()) {
-      setError('Please enter your name.');
+      setError(t('support.errName'));
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
-      setError('Please enter a valid email address.');
+      setError(t('support.errEmail'));
       return;
     }
     if (message.trim().length < 5) {
-      setError('Please provide at least a short description (5+ characters).');
+      setError(t('support.errMessage'));
       return;
     }
 
@@ -115,13 +118,13 @@ export function ContactSupportModal({
             </div>
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#047857] dark:text-[#10B981] font-semibold">
-                Support Desk · Direct Ticket
+                {t('support.eyebrow')}
               </p>
               <h2
                 id="contact-support-title"
                 className="font-display text-xl font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] mt-0.5"
               >
-                Contact Support
+                {t('support.title')}
               </h2>
             </div>
           </div>
@@ -130,7 +133,7 @@ export function ContactSupportModal({
             type="button"
             onClick={handleClose}
             disabled={submitting}
-            aria-label="Close support dialog"
+            aria-label={t('common.close')}
             className="w-8 h-8 rounded-lg inline-flex items-center justify-center border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-4 h-4" />
@@ -143,10 +146,10 @@ export function ContactSupportModal({
               <CheckCircle2 className="w-5 h-5 text-[#047857] dark:text-[#10B981] shrink-0 mt-0.5" />
               <div>
                 <h3 className="text-sm font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                  Support request received
+                  {t('support.receivedTitle')}
                 </h3>
                 <p className="text-xs leading-relaxed text-[#475569] dark:text-[#94A3B8] mt-1">
-                  Thank you for reaching out. Your ticket has been logged and we will reply to{' '}
+                  {t('support.receivedDesc')}{' '}
                   <span className="font-mono text-[#0F172A] dark:text-[#F8FAFC]">{email}</span>.
                 </p>
               </div>
@@ -158,14 +161,14 @@ export function ContactSupportModal({
                 onClick={() => setSubmitted(false)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold border border-[#E5E7EB] dark:border-white/[0.1] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] transition-colors cursor-pointer"
               >
-                Send another
+                {t('support.sendAnother')}
               </button>
               <button
                 type="button"
                 onClick={handleClose}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#047857] hover:bg-[#065F46] dark:bg-[#10B981] dark:hover:bg-[#059669] text-white dark:text-[#090D16] transition-colors cursor-pointer"
               >
-                Done
+                {t('common.done')}
               </button>
             </div>
           </div>
@@ -186,14 +189,14 @@ export function ContactSupportModal({
                   htmlFor="support-name"
                   className="block font-mono text-[11px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] mb-1.5"
                 >
-                  Name
+                  {t('support.name')}
                 </label>
                 <input
                   id="support-name"
                   type="text"
                   value={name}
                   onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="Your full name"
+                  placeholder={t('support.namePlaceholder')}
                   maxLength={120}
                   disabled={submitting}
                   required
@@ -206,7 +209,7 @@ export function ContactSupportModal({
                   htmlFor="support-email"
                   className="block font-mono text-[11px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] mb-1.5"
                 >
-                  Your Email
+                  {t('support.email')}
                 </label>
                 <input
                   id="support-email"
@@ -227,7 +230,7 @@ export function ContactSupportModal({
                 htmlFor="support-topic"
                 className="block font-mono text-[11px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] mb-1.5"
               >
-                Topic
+                {t('support.topic')}
               </label>
               <select
                 id="support-topic"
@@ -236,9 +239,9 @@ export function ContactSupportModal({
                 disabled={submitting}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E7EB] dark:border-white/[0.1] bg-[#FAF9F6] dark:bg-[#090D16] text-sm text-[#0F172A] dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#047857]/30 dark:focus:ring-[#10B981]/30 focus:border-[#047857] dark:focus:border-[#10B981] transition-colors"
               >
-                {SUPPORT_TOPICS.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                {SUPPORT_TOPICS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {t(item.labelKey)}
                   </option>
                 ))}
               </select>
@@ -250,7 +253,7 @@ export function ContactSupportModal({
                   htmlFor="support-message"
                   className="block font-mono text-[11px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]"
                 >
-                  Message
+                  {t('support.message')}
                 </label>
                 <span className="font-mono text-[10px] text-[#94A3B8]">
                   {message.length}/4000
@@ -261,7 +264,7 @@ export function ContactSupportModal({
                 rows={4}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Describe your question, scheme issue, or feedback..."
+                placeholder={t('support.messagePlaceholder')}
                 maxLength={4000}
                 disabled={submitting}
                 required
@@ -271,7 +274,7 @@ export function ContactSupportModal({
 
             <div className="pt-1 flex items-center justify-between gap-3">
               <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                Replies are sent directly to your submitted email.
+                {t('support.footerNote')}
               </p>
               <button
                 type="submit"
@@ -281,12 +284,12 @@ export function ContactSupportModal({
                 {submitting ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Sending...</span>
+                    <span>{t('support.sending')}</span>
                   </>
                 ) : (
                   <>
                     <Send className="w-3.5 h-3.5" />
-                    <span>Send Message</span>
+                    <span>{t('support.sendMessage')}</span>
                   </>
                 )}
               </button>

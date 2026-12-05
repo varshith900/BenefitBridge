@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
 import { Button } from '../components/ui/Button';
 import {
   ALLOWED_DOCUMENT_EXTENSIONS,
@@ -90,6 +91,7 @@ function getStatusBadgeClasses(status: DocumentMetadata['status']): string {
 
 export function DocumentVault() {
   const { user } = useAuth();
+  const { t, languageMeta } = useLanguage();
   const [documents, setDocuments] = useState<DocumentMetadata[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -538,15 +540,14 @@ export function DocumentVault() {
           <div className="absolute top-0 right-0 w-64 h-64 bg-blue-50 dark:bg-blue-950/30 rounded-full blur-3xl -mr-20 -mt-20 opacity-60 pointer-events-none" />
           <div className="relative z-10">
             <h1 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mb-2">
-              Document Vault
+              {t('vault.title')}
             </h1>
             <p className="text-slate-500 dark:text-slate-400 max-w-xl mb-4">
-              Upload your documents once. We securely store them in your private Firebase vault so
-              you can preview, download, and use them across benefit applications.
+              {t('vault.subtitle')}
             </p>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 rounded-lg border border-emerald-100 dark:border-emerald-900">
               <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              User-Scoped Firestore Vault
+              {t('vault.scopedBadge')}
             </div>
           </div>
         </div>
@@ -557,7 +558,7 @@ export function DocumentVault() {
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm dark:shadow-none border border-slate-200 dark:border-slate-800 p-6 sticky top-6">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
                 <Upload className="w-5 h-5 text-emerald-600" />
-                Add Document
+                {t('vault.addDocument')}
               </h2>
 
               <form onSubmit={handleUpload} className="space-y-5">
@@ -566,7 +567,7 @@ export function DocumentVault() {
                     htmlFor="doc-type-search"
                     className="block text-sm font-medium text-slate-700 dark:text-slate-200"
                   >
-                    Document Type
+                    {t('vault.documentType')}
                   </label>
                   <div className="relative">
                     <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -576,7 +577,7 @@ export function DocumentVault() {
                       type="text"
                       disabled={uploading}
                       className="block w-full pl-9 pr-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm shadow-sm dark:shadow-none disabled:opacity-60 disabled:cursor-not-allowed"
-                      placeholder="Search document type..."
+                      placeholder={t('vault.searchTypePlaceholder')}
                       value={searchQuery}
                       onChange={(e) => {
                         setSearchQuery(e.target.value);
@@ -611,7 +612,7 @@ export function DocumentVault() {
                         ))
                       ) : (
                         <div className="py-2 pl-3 text-sm text-slate-500 dark:text-slate-400">
-                          No types found
+                          {t('vault.noTypesFound')}
                         </div>
                       )}
                     </div>
@@ -620,7 +621,7 @@ export function DocumentVault() {
 
                 <div className="space-y-1">
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
-                    Select File
+                    {t('vault.selectFile')}
                   </label>
                   <div
                     onDragOver={(e) => {
@@ -650,7 +651,7 @@ export function DocumentVault() {
                           htmlFor="file-upload"
                           className="relative cursor-pointer rounded-md font-medium text-emerald-600 hover:text-emerald-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-emerald-500"
                         >
-                          <span>Choose a file</span>
+                          <span>{t('vault.chooseFile')}</span>
                           <input
                             ref={fileInputRef}
                             id="file-upload"
@@ -662,7 +663,7 @@ export function DocumentVault() {
                             onChange={(e) => handleFileSelection(e.target.files?.[0] || null)}
                           />
                         </label>
-                        <span className="pl-1">or drag and drop</span>
+                        <span className="pl-1">{t('vault.orDragDrop')}</span>
                       </div>
                       {file ? (
                         <div className="inline-flex items-center gap-2 max-w-full px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-200">
@@ -683,7 +684,7 @@ export function DocumentVault() {
                         </div>
                       ) : (
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          PDF up to 700 KB, or PNG, JPG, or WebP (images auto-optimized under 700 KB)
+                          {t('vault.fileHelp')}
                         </p>
                       )}
                     </div>
@@ -696,7 +697,7 @@ export function DocumentVault() {
                     <div className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-200">
                       <span className="flex items-center gap-1.5">
                         <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
-                        Saving to Document Vault...
+                        {t('vault.savingProgress')}
                       </span>
                       <span className="tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
                         {uploadProgress}%
@@ -713,7 +714,7 @@ export function DocumentVault() {
                       onClick={handleCancelUpload}
                       className="text-xs font-medium text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 transition-colors"
                     >
-                      Cancel upload
+                      {t('vault.cancelUpload')}
                     </button>
                   </div>
                 )}
@@ -724,7 +725,7 @@ export function DocumentVault() {
                   isLoading={uploading}
                   disabled={isSubmitDisabled}
                 >
-                  {uploading ? `Uploading (${uploadProgress}%)` : 'Upload Document'}
+                  {uploading ? `${t('vault.uploading')} (${uploadProgress}%)` : t('vault.uploadDocument')}
                 </Button>
 
                 {uploadBanner && (
@@ -779,7 +780,7 @@ export function DocumentVault() {
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <ShieldCheck className="w-6 h-6 text-slate-400" />
-                  Your Vault
+                  {t('vault.yourVault')}
                   <span className="text-sm font-normal text-slate-500 dark:text-slate-400">
                     ({documents.length})
                   </span>
@@ -790,7 +791,7 @@ export function DocumentVault() {
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  Refresh
+                  {t('common.refresh')}
                 </button>
               </div>
 
@@ -839,25 +840,24 @@ export function DocumentVault() {
                 <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-2xl p-8 text-center flex flex-col items-center">
                   <AlertTriangle className="w-10 h-10 text-red-500 mb-3" />
                   <h3 className="text-base font-semibold text-red-900 dark:text-red-200 mb-1">
-                    Could not load your Document Vault
+                    {t('vault.loadError')}
                   </h3>
                   <p className="text-sm text-red-700 dark:text-red-300 max-w-md mb-5">
                     {fetchError}
                   </p>
                   <Button variant="outline" size="sm" onClick={() => void loadDocs()}>
                     <RefreshCw className="w-4 h-4 mr-1.5" />
-                    Retry
+                    {t('common.retry')}
                   </Button>
                 </div>
               ) : documents.length === 0 ? (
                 <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 border-dashed p-12 text-center flex flex-col items-center">
                   <FolderLock className="w-16 h-16 text-slate-200 dark:text-slate-700 mb-4 mx-auto" />
                   <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">
-                    Your vault is empty
+                    {t('vault.emptyTitle')}
                   </h3>
                   <p className="text-slate-500 dark:text-slate-400 max-w-sm mb-6">
-                    Upload your identity, education, or income documents to keep them ready for
-                    applications and instant preview.
+                    {t('vault.emptyDesc')}
                   </p>
                   <Button
                     type="button"
@@ -868,7 +868,7 @@ export function DocumentVault() {
                     }}
                   >
                     <Upload className="w-4 h-4 mr-2" />
-                    Upload Your First Document
+                    {t('vault.uploadFirst')}
                   </Button>
                 </div>
               ) : (
@@ -923,7 +923,7 @@ export function DocumentVault() {
                               </span>
                             ) : (
                               <span className="bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-[10px] px-2 py-1 rounded-md font-bold uppercase tracking-wider">
-                                Missing File
+                                {t('vault.missingFile')}
                               </span>
                             )}
                           </div>
@@ -945,7 +945,7 @@ export function DocumentVault() {
                           {!hasFile && (
                             <div className="mt-3 p-2.5 rounded-xl bg-amber-100/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
                               <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-none mt-0.5" />
-                              <span>File missing — re-upload required</span>
+                              <span>{t('vault.reuploadRequired')}</span>
                             </div>
                           )}
 
@@ -968,7 +968,7 @@ export function DocumentVault() {
                                 onClick={() => reuploadAbortRef.current?.abort()}
                                 className="text-[11px] font-medium text-slate-500 hover:text-red-600"
                               >
-                                Cancel
+                                {t('common.cancel')}
                               </button>
                             </div>
                           )}
@@ -978,7 +978,7 @@ export function DocumentVault() {
                           {isConfirmingDelete ? (
                             <div className="flex items-center justify-between gap-2 text-xs">
                               <span className="text-red-600 dark:text-red-400 font-medium">
-                                Remove document?
+                                {t('vault.removeConfirm')}
                               </span>
                               <div className="flex items-center gap-2">
                                 <button
@@ -987,7 +987,7 @@ export function DocumentVault() {
                                   onClick={() => setConfirmDeleteId(null)}
                                   className="px-2 py-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                                 >
-                                  Cancel
+                                  {t('common.cancel')}
                                 </button>
                                 <button
                                   type="button"
@@ -996,13 +996,13 @@ export function DocumentVault() {
                                   className="px-2.5 py-1 rounded-lg bg-red-600 text-white font-medium hover:bg-red-700 disabled:opacity-60 inline-flex items-center gap-1"
                                 >
                                   {isDeleting && <Loader2 className="w-3 h-3 animate-spin" />}
-                                  Delete
+                                  {t('common.delete')}
                                 </button>
                               </div>
                             </div>
                           ) : (
                             <div className="flex justify-between items-center text-xs text-slate-400">
-                              <span>{new Date(doc.uploadedAt).toLocaleDateString()}</span>
+                              <span>{new Date(doc.uploadedAt).toLocaleDateString(languageMeta.bcp47)}</span>
 
                               <div className="flex items-center gap-2">
                                 {hasFile ? (
@@ -1011,17 +1011,17 @@ export function DocumentVault() {
                                       type="button"
                                       onClick={() => void openPreview(doc)}
                                       className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-medium hover:underline px-1.5 py-1 rounded-md hover:bg-blue-50 dark:hover:bg-blue-950/40"
-                                      title="Preview file"
+                                      title={t('vault.preview')}
                                     >
                                       <Eye className="w-3.5 h-3.5" />
-                                      Preview
+                                      {t('vault.preview')}
                                     </button>
                                     <button
                                       type="button"
                                       disabled={downloadingId === doc.id}
                                       onClick={() => void handleDownloadDocument(doc)}
                                       className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
-                                      title="Download file"
+                                      title={t('vault.download')}
                                     >
                                       {downloadingId === doc.id ? (
                                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1038,7 +1038,7 @@ export function DocumentVault() {
                                     className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/50 dark:hover:bg-amber-900 disabled:opacity-50"
                                   >
                                     <Upload className="w-3 h-3" />
-                                    Re-upload
+                                    {t('vault.reupload')}
                                   </button>
                                 )}
 
@@ -1103,7 +1103,7 @@ export function DocumentVault() {
                       className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
-                      Open in Tab
+                      {t('vault.openInTab')}
                     </a>
                   )}
                   <button
@@ -1113,13 +1113,13 @@ export function DocumentVault() {
                     className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Download
+                    {t('vault.download')}
                   </button>
                   <button
                     type="button"
                     onClick={closePreview}
                     className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
-                    aria-label="Close preview"
+                    aria-label={t('common.close')}
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -1131,7 +1131,7 @@ export function DocumentVault() {
                   <div className="text-center p-8 space-y-3">
                     <Loader2 className="w-8 h-8 animate-spin text-emerald-600 mx-auto" />
                     <p className="text-sm text-slate-600 dark:text-slate-300">
-                      Loading document from your vault...
+                      {t('vault.loadingPreview')}
                     </p>
                   </div>
                 ) : previewError ? (
@@ -1151,7 +1151,7 @@ export function DocumentVault() {
                       }}
                     >
                       <Upload className="w-3.5 h-3.5 mr-1.5" />
-                      Re-upload File
+                      {t('vault.reuploadFile')}
                     </Button>
                   </div>
                 ) : previewObjectUrl &&

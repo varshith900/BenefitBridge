@@ -10,13 +10,16 @@ import {
   Sun,
 } from 'lucide-react';
 import { Logo } from '../Logo';
+import { LanguageSelector } from '../LanguageSelector';
 import { useTheme } from '../../hooks/useTheme';
+import { useLanguage } from '../../hooks/useLanguage';
 import { cn } from '../../lib/utils';
+import type { TranslationKey } from '../../i18n/translations';
 
 interface ProofItem {
   code: string;
-  title: string;
-  description: string;
+  titleKey: TranslationKey;
+  descKey: TranslationKey;
   meta: string;
   icon: typeof Lock;
 }
@@ -24,34 +27,31 @@ interface ProofItem {
 const PRODUCT_PROOF_ITEMS: ProofItem[] = [
   {
     code: '01 / VAULT',
-    title: 'Private Document Vault Isolation',
-    description:
-      'Aadhaar, Income, Caste, and Domicile proofs stay inside per-user Firestore collections guarded by owner-only security rules.',
+    titleKey: 'auth.proof1.title',
+    descKey: 'auth.proof1.desc',
     meta: 'UID SCOPE · PDF / JPG / PNG ≤ 700 KB',
     icon: Lock,
   },
   {
     code: '02 / RULES',
-    title: 'Deterministic Scheme & Scholarship Checks',
-    description:
-      'Auditable rule logic checks annual income, state residency, category, and education level across central and state welfare portals.',
+    titleKey: 'auth.proof2.title',
+    descKey: 'auth.proof2.desc',
     meta: 'MYSCHEME · NSP · MAHADBT · PM-KISAN',
     icon: Scale,
   },
   {
     code: '03 / CASE MANAGER',
-    title: 'Direct AI Case Manager Access',
-    description:
-      'Audits Vault readiness, highlights missing proofs and deadlines, and builds structured autofill packets via authenticated server proxy.',
+    titleKey: 'auth.proof3.title',
+    descKey: 'auth.proof3.desc',
     meta: 'SERVER-SIDE PROXY · ZERO EXPOSED KEYS',
     icon: FileCheck2,
   },
 ];
 
-const LEDGER_METRICS = [
-  { label: 'CITIZEN FEE', value: '₹0 Platform Fee' },
-  { label: 'SUBMISSION', value: 'Direct Official Portals' },
-  { label: 'ISOLATION', value: 'UID-Scoped Rules' },
+const LEDGER_METRICS: Array<{ labelKey: TranslationKey; valueKey: TranslationKey }> = [
+  { labelKey: 'auth.ledger1.label', valueKey: 'auth.ledger1.value' },
+  { labelKey: 'auth.ledger2.label', valueKey: 'auth.ledger2.value' },
+  { labelKey: 'auth.ledger3.label', valueKey: 'auth.ledger3.value' },
 ];
 
 interface AuthEditorialLayoutProps {
@@ -82,6 +82,7 @@ export function AuthEditorialLayout({
   children,
 }: AuthEditorialLayoutProps) {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLanguage();
   const location = useLocation();
 
   return (
@@ -112,7 +113,7 @@ export function AuthEditorialLayout({
               className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] transition-colors whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              Back to overview
+              {t('common.backToOverview')}
             </Link>
           </div>
 
@@ -123,7 +124,7 @@ export function AuthEditorialLayout({
               state={location.state}
               className="sm:hidden inline-flex items-center px-2.5 py-1.5 rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] text-[11px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#047857]/40 dark:hover:border-[#10B981]/40 transition-colors whitespace-nowrap"
             >
-              {mode === 'signin' ? 'Create Account' : 'Sign In'}
+              {mode === 'signin' ? t('auth.createAccount') : t('auth.signIn')}
             </Link>
 
             {/* Segmented mode switcher on sm+ */}
@@ -141,7 +142,7 @@ export function AuthEditorialLayout({
                     : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] border border-transparent'
                 )}
               >
-                Sign In
+                {t('auth.signIn')}
               </Link>
               <Link
                 to="/signup"
@@ -153,14 +154,16 @@ export function AuthEditorialLayout({
                     : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] border border-transparent'
                 )}
               >
-                Create Account
+                {t('auth.createAccount')}
               </Link>
             </nav>
+
+            <LanguageSelector compact align="right" />
 
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={theme === 'dark' ? t('common.switchToLight') : t('common.switchToDark')}
               className="w-8 h-8 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] hover:border-[#0F172A]/20 dark:hover:border-white/20 transition-colors cursor-pointer shrink-0"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -184,7 +187,7 @@ export function AuthEditorialLayout({
               </span>
             </div>
 
-            <h1 className="font-auth-display text-[1.75rem] sm:text-[2.1rem] leading-[1.12] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC] mt-3">
+            <h1 className="font-auth-display text-[1.75rem] sm:text-[2.1rem] leading-[1.16] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC] mt-3">
               {heading}
             </h1>
 
@@ -210,13 +213,13 @@ export function AuthEditorialLayout({
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 px-0.5 text-[11px] font-mono text-[#475569] dark:text-[#94A3B8]">
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#047857] dark:text-[#10B981] shrink-0" />
-                FIREBASE AUTH · TLS SESSION
+                {t('auth.tlsBadge')}
               </span>
               <Link
                 to="/"
                 className="md:hidden text-[#047857] dark:text-[#10B981] hover:underline underline-offset-4"
               >
-                Back to overview
+                {t('common.backToOverview')}
               </Link>
             </div>
           </div>
@@ -232,7 +235,7 @@ export function AuthEditorialLayout({
               {companionEyebrow}
             </p>
 
-            <h2 className="font-auth-display text-[1.5rem] sm:text-[1.85rem] xl:text-[2rem] leading-[1.15] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC] mt-2.5">
+            <h2 className="font-auth-display text-[1.5rem] sm:text-[1.85rem] xl:text-[2rem] leading-[1.2] tracking-[-0.025em] font-bold text-[#0F172A] dark:text-[#F8FAFC] mt-2.5">
               {companionHeading}
             </h2>
 
@@ -254,10 +257,10 @@ export function AuthEditorialLayout({
                         <Icon className="w-4 h-4 text-[#475569] dark:text-[#94A3B8] shrink-0" />
                       </div>
                       <h3 className="font-auth-display text-[15px] font-semibold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
-                        {item.title}
+                        {t(item.titleKey)}
                       </h3>
                       <p className="mt-1 text-[13px] leading-relaxed text-[#475569] dark:text-[#94A3B8]">
-                        {item.description}
+                        {t(item.descKey)}
                       </p>
                     </div>
                     <p className="mt-2.5 font-mono text-[10px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
@@ -271,12 +274,12 @@ export function AuthEditorialLayout({
             {/* GROUNDED FOOTER METRICS */}
             <div className="mt-5 pt-4 border-t border-[#E5E7EB] dark:border-white/[0.08] grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
               {LEDGER_METRICS.map((metric) => (
-                <div key={metric.label}>
+                <div key={metric.labelKey}>
                   <p className="font-mono text-[10px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-                    {metric.label}
+                    {t(metric.labelKey)}
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                    {metric.value}
+                    {t(metric.valueKey)}
                   </p>
                 </div>
               ))}

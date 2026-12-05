@@ -7,6 +7,7 @@ import {
   Terminal,
   ArrowUpRight,
 } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
 
 interface SchemeMatch {
   id: string;
@@ -130,6 +131,7 @@ const SCENARIOS: Record<'student' | 'farmer', ProfileScenario> = {
 };
 
 export function HeroVisual() {
+  const { t } = useLanguage();
   const [activeProfile, setActiveProfile] = useState<'student' | 'farmer'>('student');
   const [selectedSchemeId, setSelectedSchemeId] = useState<string>('nsp-sc');
 
@@ -152,7 +154,7 @@ export function HeroVisual() {
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-[#047857] dark:text-[#10B981]" />
           <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#0F172A] dark:text-[#F8FAFC]">
-            Eligibility &amp; Vault Dossier
+            {t('heroVisual.title')}
           </span>
         </div>
 
@@ -177,7 +179,7 @@ export function HeroVisual() {
                     : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
                 }`}
               >
-                {SCENARIOS[key].label}
+                {key === 'student' ? t('heroVisual.studentLabel') : t('heroVisual.farmerLabel')}
               </button>
             );
           })}
@@ -201,11 +203,11 @@ export function HeroVisual() {
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-              Matched Schemes ({scenario.schemes.length})
+              {t('heroVisual.matchedSchemes')} ({scenario.schemes.length})
             </span>
             <span className="font-mono text-[11px] text-[#047857] dark:text-[#10B981] flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Rule-verified
+              {t('heroVisual.ruleVerified')}
             </span>
           </div>
 
@@ -247,7 +249,7 @@ export function HeroVisual() {
                           : 'bg-amber-50 text-[#B45309] border border-amber-200 dark:bg-amber-950/50 dark:text-amber-400 dark:border-amber-500/30'
                       }`}
                     >
-                      {scheme.status}
+                      {isReady ? t('heroVisual.ready') : t('heroVisual.pendingDoc')}
                     </span>
                   </div>
                 </button>
@@ -260,10 +262,10 @@ export function HeroVisual() {
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-              Document Vault Checklist
+              {t('heroVisual.vaultChecklist')}
             </span>
             <span className="font-mono text-[11px] text-[#475569] dark:text-[#94A3B8]">
-              3/4 Verified
+              {t('heroVisual.verifiedCount')}
             </span>
           </div>
 
@@ -303,7 +305,7 @@ export function HeroVisual() {
             <div className="flex items-center gap-1.5">
               <Terminal className="w-3.5 h-3.5 text-[#047857] dark:text-[#10B981] shrink-0" />
               <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#0F172A] dark:text-[#F8FAFC]">
-                Agent Case Verification
+                {t('heroVisual.agentVerification')}
               </span>
             </div>
             <span className="font-mono text-[10px] text-[#B45309] dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded">

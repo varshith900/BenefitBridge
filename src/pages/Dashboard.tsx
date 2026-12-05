@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import { motion } from 'framer-motion';
 import { useAuth } from '../hooks/useAuth';
 import { useVoiceAgent } from '../hooks/useVoiceAgent';
+import { useLanguage } from '../hooks/useLanguage';
 import { useNavigate } from 'react-router-dom';
 import { AgentOrchestrator } from '../services/agent/orchestrator';
 import {
@@ -51,6 +52,7 @@ import { cn } from '../lib/utils';
 
 export function Dashboard() {
   const { user } = useAuth();
+  const { lang, t, languageMeta } = useLanguage();
   const navigate = useNavigate();
   const [session, setSession] = useState<AgentSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -86,6 +88,7 @@ export function Dashboard() {
     stopSpeaking,
     clearVoiceError,
   } = useVoiceAgent({
+    locale: languageMeta.bcp47,
     onFinalTranscript: (transcript) => {
       if (transcript.trim()) {
         void handleSend(undefined, transcript);
@@ -229,11 +232,16 @@ export function Dashboard() {
     const attachmentNote = currentAttachment
       ? `I just uploaded "${currentAttachment.metadata.fileName}" (${currentAttachment.metadata.type}) to my Document Vault. Please inspect my documents and help me with it.`
       : '';
-    const query = rawQuery
+    const baseQuery = rawQuery
       ? attachmentNote
         ? `${rawQuery}\n\n${attachmentNote}`
         : rawQuery
       : attachmentNote;
+    const languageHint =
+      lang !== 'en'
+        ? `[Respond in ${languageMeta.name} (${languageMeta.nativeName}), keeping scheme names and currency figures clear]\n`
+        : '';
+    const query = `${languageHint}${baseQuery}`;
 
     setInput('');
     setAttachedDoc(null);
@@ -287,6 +295,10 @@ export function Dashboard() {
               action.content.toLowerCase().startsWith('check') ||
               action.content.toLowerCase().startsWith('how')));
 
+        const displayContent = isUserMsg
+          ? action.content.replace(/^\[Respond in [^\]]+\]\s*/i, '')
+          : action.content;
+
         return (
           <div
             key={action.id}
@@ -300,7 +312,7 @@ export function Dashboard() {
                   : 'bg-[#FFFFFF] dark:bg-[#111827] border border-[#E5E7EB] dark:border-white/[0.08] text-[#0F172A] dark:text-[#F8FAFC] rounded-bl-xs leading-relaxed prose prose-sm dark:prose-invert max-w-none'
               )}
             >
-              <ReactMarkdown>{action.content}</ReactMarkdown>
+              <ReactMarkdown>{displayContent}</ReactMarkdown>
               {!isUserMsg && isTtsSupported && (
                 <div className="mt-2 pt-1.5 border-t border-[#E5E7EB]/60 dark:border-white/[0.06] flex justify-end not-prose">
                   <button
@@ -316,20 +328,20 @@ export function Dashboard() {
                     }}
                     aria-label={
                       isSpeaking && speakingMessageId === action.id
-                        ? 'Stop listening'
-                        : 'Listen to response'
+                        ? t('dashboard.stopListening')
+                        : t('dashboard.listen')
                     }
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#047857] dark:hover:text-[#10B981] transition-colors cursor-pointer"
                   >
                     {isSpeaking && speakingMessageId === action.id ? (
                       <>
                         <VolumeX className="w-3.5 h-3.5" />
-                        <span>Stop</span>
+                        <span>{t('dashboard.stop')}</span>
                       </>
                     ) : (
                       <>
                         <Volume2 className="w-3.5 h-3.5" />
-                        <span>Listen</span>
+                        <span>{t('dashboard.listen')}</span>
                       </>
                     )}
                   </button>
@@ -380,10 +392,10 @@ export function Dashboard() {
             <div className="rounded-xl border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2 mb-2.5">
                 <span className="font-mono text-[10px] font-medium uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-[#047857] dark:text-[#10B981] border border-emerald-200/70 dark:border-emerald-500/20">
-                  Top Recommended
+                  {t('dashboard.topRecommended')}
                 </span>
                 <span className="font-mono text-[11px] font-medium text-[#047857] dark:text-[#10B981]">
-                  {topAction.result.confidenceLevel} Match
+                  {topAction.result.confidenceLevel} {t('dashboard.matchSuffix')}
                 </span>
               </div>
 
@@ -400,14 +412,14 @@ export function Dashboard() {
 
               <div className="mt-4 pt-3 border-t border-[#E5E7EB] dark:border-white/[0.08] flex items-center justify-between gap-2">
                 <span className="font-mono text-[11px] text-[#475569] dark:text-[#94A3B8]">
-                  Due: {topAction.benefit.deadline}
+                  {t('dashboard.duePrefix')} {topAction.benefit.deadline}
                 </span>
                 <button
                   type="button"
                   onClick={() => navigate('/opportunities')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#047857] hover:bg-[#065F46] dark:bg-[#10B981] dark:hover:bg-[#059669] text-white dark:text-[#090D16] transition-colors cursor-pointer"
                 >
-                  Review &amp; Apply
+                  {t('dashboard.reviewAndApply')}
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -421,7 +433,7 @@ export function Dashboard() {
                 <div className="flex items-center gap-2">
                   <ListTodo className="w-4 h-4 text-[#475569] dark:text-[#94A3B8]" />
                   <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-                    High-Priority Task
+                    {t('dashboard.highPriorityTask')}
                   </span>
                 </div>
                 <span
@@ -446,7 +458,7 @@ export function Dashboard() {
                 onClick={() => navigate('/tasks')}
                 className="mt-3.5 w-full py-2 px-3 rounded-lg text-xs font-semibold border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#161F33] text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#047857]/40 dark:hover:border-[#10B981]/40 transition-colors cursor-pointer"
               >
-                Open Tasks Workspace
+                {t('dashboard.openTasksWorkspace')}
               </button>
             </div>
           )}
@@ -457,10 +469,10 @@ export function Dashboard() {
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] flex items-center gap-1.5">
                   <Activity className="w-3.5 h-3.5 text-[#047857] dark:text-[#10B981]" />
-                  Upcoming Renewals
+                  {t('dashboard.upcomingRenewals')}
                 </span>
                 <span className="font-mono text-[11px] font-medium text-[#047857] dark:text-[#10B981]">
-                  {upcomingRenewals.length} Active
+                  {upcomingRenewals.length} {t('dashboard.activeCountSuffix')}
                 </span>
               </div>
 
@@ -485,7 +497,7 @@ export function Dashboard() {
                         {app.renewalStatus.replace('_', ' ')}
                       </span>
                       <span className="font-mono text-[11px] text-[#475569] dark:text-[#94A3B8]">
-                        Due: {app.renewalDeadline || 'Upcoming'}
+                        {t('dashboard.duePrefix')} {app.renewalDeadline || t('dashboard.upcoming')}
                       </span>
                     </div>
 
@@ -524,7 +536,7 @@ export function Dashboard() {
           {/* 4. At a Glance Compact Summary */}
           <div className="rounded-xl border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] p-4 sm:p-5 lg:mt-auto">
             <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#475569] dark:text-[#94A3B8] mb-3">
-              At a Glance
+              {t('dashboard.atAGlance')}
             </p>
 
             <div
@@ -559,10 +571,10 @@ export function Dashboard() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
-                  Profile Completeness
+                  {t('dashboard.profileCompleteness')}
                 </p>
                 <p className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
-                  Complete to unlock more matches
+                  {t('dashboard.completeProfileHint')}
                 </p>
               </div>
             </div>
@@ -576,7 +588,7 @@ export function Dashboard() {
                   {stats.apps}
                 </div>
                 <div className="font-mono text-[10px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-                  Tracked Schemes
+                  {t('dashboard.trackedSchemes')}
                 </div>
               </div>
               <div
@@ -587,7 +599,7 @@ export function Dashboard() {
                   {stats.docs}
                 </div>
                 <div className="font-mono text-[10px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-                  Uploaded Docs
+                  {t('dashboard.uploadedDocs')}
                 </div>
               </div>
             </div>
@@ -596,7 +608,7 @@ export function Dashboard() {
 
         {/* RIGHT PRIMARY COLUMN: ZERO-JUMP AGENT WORKSPACE */}
         <section
-          aria-label="Agent Workspace"
+          aria-label={t('dashboard.agentWorkspace')}
           className="flex flex-col rounded-2xl border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] overflow-hidden min-h-[520px] lg:min-h-0 lg:h-full"
         >
           {/* Pinned Header Bar */}
@@ -607,23 +619,23 @@ export function Dashboard() {
               </div>
               <div className="min-w-0">
                 <h2 className="font-display text-[15px] font-bold text-[#0F172A] dark:text-[#F8FAFC] leading-tight">
-                  Agent Workspace
+                  {t('dashboard.agentWorkspace')}
                 </h2>
                 <p className="font-mono text-[11px] text-[#047857] dark:text-[#10B981] flex items-center gap-1.5 mt-0.5">
                   {session?.status === 'PLANNING' ? (
                     <>
                       <Loader2 className="w-3 h-3 animate-spin" />
-                      <span>Planning...</span>
+                      <span>{t('dashboard.statusPlanning')}</span>
                     </>
                   ) : session?.status === 'EXECUTING' ? (
                     <>
                       <Loader2 className="w-3 h-3 animate-spin" />
-                      <span>Executing tools...</span>
+                      <span>{t('dashboard.statusExecuting')}</span>
                     </>
                   ) : (
                     <>
                       <span className="w-1.5 h-1.5 rounded-full bg-[#047857] dark:bg-[#10B981]" />
-                      <span>Online &amp; Ready</span>
+                      <span>{t('dashboard.statusReady')}</span>
                     </>
                   )}
                 </p>
@@ -638,11 +650,11 @@ export function Dashboard() {
                     stopSpeaking();
                     setSpeakingMessageId(null);
                   }}
-                  title="Stop speaking"
+                  title={t('dashboard.stop')}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 transition-colors cursor-pointer"
                 >
                   <VolumeX className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Stop</span>
+                  <span className="hidden sm:inline">{t('dashboard.stop')}</span>
                 </button>
               )}
 
@@ -657,7 +669,7 @@ export function Dashboard() {
                       setSpeakingMessageId(null);
                     }
                   }}
-                  title={voiceMode ? 'Turn Voice Mode off' : 'Turn Voice Mode on'}
+                  title={voiceMode ? t('dashboard.voiceOnTitle') : t('dashboard.voiceOffTitle')}
                   className={cn(
                     'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer',
                     voiceMode
@@ -670,18 +682,20 @@ export function Dashboard() {
                   ) : (
                     <VolumeX className="w-3.5 h-3.5" />
                   )}
-                  <span className="hidden sm:inline">{voiceMode ? 'Voice On' : 'Voice Off'}</span>
+                  <span className="hidden sm:inline">
+                    {voiceMode ? t('dashboard.voiceOn') : t('dashboard.voiceOff')}
+                  </span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={handleResetSession}
-                title="Reset conversation"
+                title={t('dashboard.resetConversation')}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] bg-[#FAF9F6] dark:bg-[#161F33] border border-[#E5E7EB] dark:border-white/[0.08] transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Clear Chat</span>
+                <span>{t('dashboard.clearChat')}</span>
               </button>
             </div>
           </div>
@@ -694,35 +708,30 @@ export function Dashboard() {
                   <Logo className="w-full h-full" />
                 </div>
                 <p className="text-sm text-[#475569] dark:text-[#94A3B8] max-w-md leading-relaxed">
-                  I&apos;m your autonomous case manager. Ask me to inspect your Document Vault,
-                  verify scheme eligibility, or check active applications.
+                  {t('dashboard.emptyIntro')}
                 </p>
 
                 <div className="flex flex-wrap justify-center gap-2 mt-5 max-w-lg">
                   <button
                     type="button"
-                    onClick={() => handleSend(undefined, 'What benefits am I eligible for?')}
+                    onClick={() => handleSend(undefined, t('dashboard.chip1Prompt'))}
                     className="px-3.5 py-2 rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] text-xs font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#047857] dark:hover:border-[#10B981] hover:text-[#047857] dark:hover:text-[#10B981] transition-colors cursor-pointer"
                   >
-                    &quot;What benefits am I eligible for?&quot;
+                    &quot;{t('dashboard.chip1Label')}&quot;
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      handleSend(undefined, 'What are my uploaded documents as of now?')
-                    }
+                    onClick={() => handleSend(undefined, t('dashboard.chip2Prompt'))}
                     className="px-3.5 py-2 rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] text-xs font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#047857] dark:hover:border-[#10B981] hover:text-[#047857] dark:hover:text-[#10B981] transition-colors cursor-pointer"
                   >
-                    &quot;What are my uploaded documents as of now?&quot;
+                    &quot;{t('dashboard.chip2Label')}&quot;
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      handleSend(undefined, 'What are my active tracked applications?')
-                    }
+                    onClick={() => handleSend(undefined, t('dashboard.chip3Prompt'))}
                     className="px-3.5 py-2 rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] text-xs font-medium text-[#0F172A] dark:text-[#F8FAFC] hover:border-[#047857] dark:hover:border-[#10B981] hover:text-[#047857] dark:hover:text-[#10B981] transition-colors cursor-pointer"
                   >
-                    &quot;Check my applications&quot;
+                    &quot;{t('dashboard.chip3Label')}&quot;
                   </button>
                 </div>
               </div>
@@ -768,7 +777,7 @@ export function Dashboard() {
                       {(attachedDoc.sizeBytes / 1024).toFixed(0)} KB
                     </span>
                     <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-[#047857] dark:text-[#10B981] border border-emerald-200/70 dark:border-emerald-500/20">
-                      Saved to Vault
+                      {t('dashboard.savedToVault')}
                     </span>
                     <button
                       type="button"
@@ -785,7 +794,7 @@ export function Dashboard() {
                   <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-500/30 text-xs text-[#047857] dark:text-[#10B981]">
                     <span className="w-2 h-2 rounded-full bg-[#047857] dark:bg-[#10B981] animate-pulse shrink-0" />
                     <span className="truncate max-w-[260px]">
-                      {interimTranscript || 'Listening...'}
+                      {interimTranscript || t('dashboard.listening')}
                     </span>
                   </div>
                 )}
@@ -822,7 +831,7 @@ export function Dashboard() {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={sending || uploadingFile}
-                title="Attach document to Vault (PDF, JPG, PNG, WEBP under 700 KB)"
+                title={t('dashboard.attachTitle')}
                 aria-label="Attach file"
                 className="h-11 w-11 rounded-lg inline-flex items-center justify-center border border-[#E5E7EB] dark:border-white/[0.12] bg-[#FAF9F6] dark:bg-[#090D16] text-[#475569] dark:text-[#94A3B8] hover:text-[#047857] dark:hover:text-[#10B981] hover:border-[#047857] dark:hover:border-[#10B981] disabled:opacity-50 transition-colors cursor-pointer shrink-0"
               >
@@ -837,7 +846,7 @@ export function Dashboard() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask your case manager to check documents, find benefits..."
+                placeholder={t('dashboard.inputPlaceholder')}
                 disabled={sending}
                 className="flex-1 min-w-0 h-11 px-3.5 rounded-lg text-sm border border-[#E5E7EB] dark:border-white/[0.12] bg-[#FAF9F6] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-[#94A3B8] dark:placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#047857]/20 dark:focus:ring-[#10B981]/25 focus:border-[#047857] dark:focus:border-[#10B981] disabled:opacity-50 transition-colors"
               />
@@ -847,8 +856,8 @@ export function Dashboard() {
                   type="button"
                   onClick={() => (isListening ? stopListening() : startListening())}
                   disabled={sending}
-                  title={isListening ? 'Stop listening' : 'Speak your message'}
-                  aria-label={isListening ? 'Stop listening' : 'Start voice input'}
+                  title={isListening ? t('dashboard.stopListening') : t('dashboard.speakMessage')}
+                  aria-label={isListening ? t('dashboard.stopListening') : t('dashboard.speakMessage')}
                   className={cn(
                     'h-11 w-11 rounded-lg inline-flex items-center justify-center border transition-colors cursor-pointer shrink-0 disabled:opacity-50',
                     isListening
@@ -874,7 +883,7 @@ export function Dashboard() {
               </button>
             </form>
             <p className="font-mono text-[10px] text-center text-[#475569] dark:text-[#94A3B8] mt-2.5">
-              BenefitBridge Agent autonomously inspects your Document Vault and Firestore records.
+              {t('dashboard.footerDisclaimer')}
             </p>
           </div>
         </section>

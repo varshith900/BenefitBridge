@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useLanguage } from '../../hooks/useLanguage';
 
 export function AuthErrorBanner({ message }: { message: string }) {
   if (!message) return null;
@@ -31,13 +32,14 @@ export function AuthEmailField({
   onChange,
   disabled,
 }: AuthEmailFieldProps) {
+  const { t } = useLanguage();
   return (
     <div>
       <label
         htmlFor={id}
         className="block text-[13px] font-semibold text-[#0F172A] dark:text-[#F8FAFC] mb-1.5"
       >
-        Email address
+        {t('auth.emailLabel')}
       </label>
       <div className="relative">
         <div className="pointer-events-none absolute inset-y-0 left-0 pl-3.5 flex items-center">
@@ -85,6 +87,7 @@ export function AuthPasswordField({
   disabled,
 }: AuthPasswordFieldProps) {
   const [showPassword, setShowPassword] = useState(false);
+  const { t } = useLanguage();
 
   return (
     <div>
@@ -93,7 +96,7 @@ export function AuthPasswordField({
           htmlFor={id}
           className="block text-[13px] font-semibold text-[#0F172A] dark:text-[#F8FAFC]"
         >
-          Password
+          {t('auth.passwordLabel')}
         </label>
         {hint && (
           <span className="font-mono text-[10px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
@@ -128,7 +131,7 @@ export function AuthPasswordField({
           type="button"
           onClick={() => setShowPassword((prev) => !prev)}
           disabled={disabled}
-          aria-label={showPassword ? 'Hide password' : 'Show password'}
+          aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
           className="absolute inset-y-0 right-0 px-3 flex items-center justify-center text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:text-[#047857] dark:focus-visible:text-[#10B981] transition-colors cursor-pointer disabled:opacity-50"
         >
           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -168,6 +171,7 @@ export function AuthPrimaryButton({
 }
 
 export function AuthDivider() {
+  const { t } = useLanguage();
   return (
     <div className="my-6 relative">
       <div className="absolute inset-0 flex items-center" aria-hidden="true">
@@ -175,7 +179,7 @@ export function AuthDivider() {
       </div>
       <div className="relative flex justify-center">
         <span className="px-3 bg-[#FFFFFF] dark:bg-[#111827] font-mono text-[11px] uppercase tracking-wider text-[#475569] dark:text-[#94A3B8]">
-          Or continue with
+          {t('auth.orContinueWith')}
         </span>
       </div>
     </div>
@@ -191,8 +195,9 @@ interface GoogleAuthButtonProps {
 export function GoogleAuthButton({
   onClick,
   disabled,
-  label = 'Continue with Google',
+  label,
 }: GoogleAuthButtonProps) {
+  const { t } = useLanguage();
   return (
     <button
       type="button"
@@ -225,7 +230,7 @@ export function GoogleAuthButton({
           fill="#EA4335"
         />
       </svg>
-      <span>{label}</span>
+      <span>{label || t('auth.continueWithGoogle')}</span>
     </button>
   );
 }
