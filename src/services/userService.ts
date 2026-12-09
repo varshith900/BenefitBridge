@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -60,14 +61,52 @@ export async function createUserProfile(uid: string, data: Omit<UserProfile, 'cr
   await setDoc(docRef, payload);
 }
 
-export async function updateUserProfile(uid: string, data: Partial<UserProfile>): Promise<void> {
+const CLEARABLE_PROFILE_KEYS: (keyof UserProfile)[] = [
+  'fullName',
+  'dateOfBirth',
+  'gender',
+  'state',
+  'district',
+  'cityTownVillage',
+  'pinCode',
+  'contactNumber',
+  'areaType',
+  'ruralUrban',
+  'maritalStatus',
+  'category',
+  'annualIncome',
+  'disabilityPercentage',
+  'primaryRole',
+  'employmentStatus',
+  'educationLevel',
+  'institutionType',
+  'lastExamPercentage',
+  'institution',
+  'course',
+];
+
+export async function updateUserProfile(
+  uid: string,
+  data: Partial<UserProfile>,
+  options?: { clearEmptyFields?: boolean }
+): Promise<void> {
   const docRef = doc(db, USERS_COLLECTION, uid);
   const now = Date.now();
+
+  const normalizedEntries: Record<string, unknown> = { ...data };
+  if (options?.clearEmptyFields) {
+    for (const key of CLEARABLE_PROFILE_KEYS) {
+      const value = normalizedEntries[key];
+      if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
+        normalizedEntries[key] = deleteField();
+      }
+    }
+  }
 
   const writeProfile = async () => {
     const existingSnap = await getDoc(docRef);
     const payload = stripUndefinedFields({
-      ...data,
+      ...normalizedEntries,
       uid,
       ...(existingSnap.exists() ? {} : { createdAt: now }),
       updatedAt: now,

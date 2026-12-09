@@ -51,7 +51,7 @@ import {
 import { Layout } from '../components/Layout';
 
 export function Profile() {
-  const { user } = useAuth();
+  const { user, refreshOnboardingStatus } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -121,11 +121,13 @@ export function Profile() {
       const updatedPayload: Partial<UserProfile> = {
         ...profile,
         displayName: profile.fullName || profile.displayName || null,
-        ruralUrban: profile.areaType || profile.ruralUrban,
-        employmentStatus: deriveEmploymentStatus(profile.primaryRole, profile.employmentStatus),
+        ruralUrban: profile.areaType || undefined,
+        employmentStatus: deriveEmploymentStatus(profile.primaryRole),
         onboardingCompleted: true,
+        onboardingSkipped: false,
       };
-      await updateUserProfile(user.uid, updatedPayload);
+      await updateUserProfile(user.uid, updatedPayload, { clearEmptyFields: true });
+      await refreshOnboardingStatus();
       setMessage({ type: 'success', text: t('profile.saveSuccess') });
     } catch (err) {
       console.error('Error saving profile:', err);

@@ -30,11 +30,12 @@ import {
   X,
   FileCheck2,
 } from 'lucide-react';
-import { getTopPriorityAction } from '../services/prioritizationEngine';
+import { getRankedBenefitsWithStatus } from '../services/prioritizationEngine';
 import type { RankedOpportunity } from '../services/prioritizationEngine';
 import { getTopPriorityTask } from '../services/taskService';
 import { getUserApplications } from '../services/applicationService';
 import { getUserProfile } from '../services/userService';
+import { calculateProfileCompleteness } from '../lib/profileUtils';
 import {
   ALLOWED_DOCUMENT_EXTENSIONS,
   DocumentServiceError,
@@ -51,7 +52,7 @@ import { Layout } from '../components/Layout';
 import { cn } from '../lib/utils';
 
 export function Dashboard() {
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const { lang, t, languageMeta } = useLanguage();
   const navigate = useNavigate();
   const [session, setSession] = useState<AgentSession | null>(null);
@@ -59,6 +60,7 @@ export function Dashboard() {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [topAction, setTopAction] = useState<RankedOpportunity | null>(null);
+  const [extraRecommendations, setExtraRecommendations] = useState<RankedOpportunity[]>([]);
   const [topTask, setTopTask] = useState<Task | null>(null);
   const [upcomingRenewals, setUpcomingRenewals] = useState<Application[]>([]);
   const [voiceMode, setVoiceMode] = useState(false);
@@ -109,19 +111,73 @@ export function Dashboard() {
   }, [session?.history, session?.status]);
 
   useEffect(() => {
+    let active = true;
+
+    async function refreshRecommendationsAndStats() {
+      if (!user) return;
+      try {
+        const [{ opportunities, profile }, apps, docsData] = await Promise.all([
+          getRankedBenefitsWithStatus(user.uid),
+          getUserApplications(user.uid),
+          getUserDocuments(user.uid),
+        ]);
+        if (!active) return;
+
+        const eligiblePreferred = opportunities.find(
+          (r) => r.result.status === 'Eligible' && r.matchesPreference
+        );
+        const eligibleAny = opportunities.find((r) => r.result.status === 'Eligible');
+        const potentialPreferred = opportunities.find(
+          (r) => r.result.status === 'Potentially Eligible' && r.matchesPreference
+        );
+        const primary =
+          eligiblePreferred ||
+          eligibleAny ||
+          potentialPreferred ||
+          opportunities.find((r) => r.result.status !== 'Not Eligible') ||
+          null;
+
+        setTopAction(primary);
+        setExtraRecommendations(
+          opportunities
+            .filter(
+              (r) =>
+                r.result.status !== 'Not Eligible' &&
+                r.benefit.id !== primary?.benefit.id
+            )
+            .slice(0, 2)
+        );
+
+        const renewals = apps.filter(
+          (a) =>
+            a.isRenewable &&
+            ['UPCOMING', 'DUE_SOON', 'DUE', 'IN_PROGRESS', 'FUTURE'].includes(
+              a.renewalStatus
+            )
+        );
+        setUpcomingRenewals(renewals);
+
+        const resolvedProfile = profile ?? (await getUserProfile(user.uid));
+        if (!active) return;
+        const profileDone = calculateProfileCompleteness(resolvedProfile).percentage;
+        setStats({ profileDone, docs: docsData.length || 0, apps: apps.length });
+      } catch (e) {
+        console.warn('Priority/stats refresh note:', e);
+      }
+    }
+
+    refreshRecommendationsAndStats();
+    return () => {
+      active = false;
+    };
+  }, [user, userProfile?.updatedAt]);
+
+  useEffect(() => {
     let unsubscribe: (() => void) | undefined;
 
     async function initDashboard() {
       if (user) {
-        // 1. Initialize Priority
-        try {
-          const priority = await getTopPriorityAction(user.uid);
-          setTopAction(priority);
-        } catch (e) {
-          console.warn('Priority load note:', e);
-        }
-
-        // 2. Load top task
+        // 1. Load top task
         try {
           const task = await getTopPriorityTask(user.uid);
           setTopTask(task);
@@ -129,35 +185,7 @@ export function Dashboard() {
           console.warn('Top task load note:', e);
         }
 
-        // 3. Load apps, renewals, stats
-        try {
-          const apps = await getUserApplications(user.uid);
-          const renewals = apps.filter(
-            (a) =>
-              a.isRenewable &&
-              ['UPCOMING', 'DUE_SOON', 'DUE', 'IN_PROGRESS', 'FUTURE'].includes(
-                a.renewalStatus
-              )
-          );
-          setUpcomingRenewals(renewals);
-
-          const profile = await getUserProfile(user.uid);
-          const docsData = await getUserDocuments(user.uid);
-
-          let filledFields = 0;
-          if (profile?.state) filledFields++;
-          if (profile?.annualIncome) filledFields++;
-          if (profile?.educationLevel) filledFields++;
-          if (profile?.category) filledFields++;
-          if (profile?.gender) filledFields++;
-          const profileDone = Math.round((filledFields / 5) * 100) || 0;
-
-          setStats({ profileDone, docs: docsData.length || 0, apps: apps.length });
-        } catch (e) {
-          console.warn('Stats load note:', e);
-        }
-
-        // 4. Initialize Session & Real-time Subscription
+        // 2. Initialize Session & Real-time Subscription
         try {
           let currentSession = await getAgentSession(user.uid);
           if (!currentSession) {
@@ -409,6 +437,31 @@ export function Dashboard() {
                   {topAction.benefit.benefitAmount}
                 </span>
               </p>
+
+              {topAction.matchReason && (
+                <p className="mt-2.5 text-[11px] font-medium text-[#047857] dark:text-[#10B981] bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-500/20 rounded-lg px-2.5 py-1.5 leading-snug">
+                  {topAction.matchReason}
+                </p>
+              )}
+
+              {extraRecommendations.length > 0 && (
+                <div className="mt-3 pt-2.5 border-t border-[#E5E7EB]/70 dark:border-white/[0.06] space-y-1.5">
+                  {extraRecommendations.map((rec) => (
+                    <button
+                      key={rec.benefit.id}
+                      type="button"
+                      onClick={() => navigate('/opportunities')}
+                      className="w-full text-left flex items-center justify-between gap-2 text-[11px] text-[#475569] dark:text-[#94A3B8] hover:text-[#047857] dark:hover:text-[#10B981] transition-colors cursor-pointer"
+                    >
+                      <span className="truncate font-medium">{rec.benefit.title}</span>
+                      <span className="font-mono text-[10px] shrink-0 text-[#047857] dark:text-[#10B981]">
+                        {rec.matchesPreference ? '★ ' : ''}
+                        {rec.result.status === 'Eligible' ? 'Eligible' : 'Likely'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="mt-4 pt-3 border-t border-[#E5E7EB] dark:border-white/[0.08] flex items-center justify-between gap-2">
                 <span className="font-mono text-[11px] text-[#475569] dark:text-[#94A3B8]">

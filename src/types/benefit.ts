@@ -14,6 +14,8 @@ export interface BenefitCriteria {
   ageMax?: number;
   genders?: string[];           // e.g. ['Female'] for women-specific schemes
   casteCriteria?: string[];     // e.g. ['SC', 'ST', 'OBC', 'EWS', 'General']
+  maritalStatuses?: string[];   // Optional match against UserProfile.maritalStatus
+  institutionTypes?: string[];  // Optional match against UserProfile.institutionType
   requiresDisability?: boolean;
   minPercentage?: number;
   bplRequired?: boolean;

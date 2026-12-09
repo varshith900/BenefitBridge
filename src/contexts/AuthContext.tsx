@@ -8,6 +8,7 @@ import {
   signOut as firebaseSignOut 
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
+import { isProfileOnboardingComplete } from '../lib/profileUtils';
 import { getUserProfile, updateUserProfile } from '../services/userService';
 import { triggerWelcomeEmail } from '../services/emailService';
 import { scheduleRoutePrefetch } from '../lib/routePrefetch';
@@ -24,7 +25,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const profile = await getUserProfile(uid);
       setUserProfile(profile);
-      setIsOnboarded(!!profile);
+      setIsOnboarded(isProfileOnboardingComplete(profile));
     } catch (error) {
       console.error("Error checking onboarding status:", error);
       setUserProfile(null);
@@ -33,8 +34,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const refreshOnboardingStatus = async () => {
-    if (user) {
-      await checkOnboardingStatus(user.uid);
+    const activeUid = auth.currentUser?.uid ?? user?.uid;
+    if (activeUid) {
+      await checkOnboardingStatus(activeUid);
     }
   };
 
@@ -42,8 +44,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
+        setUserProfile(null);
+        setIsOnboarded(null);
         await checkOnboardingStatus(currentUser.uid);
       } else {
+        setUserProfile(null);
         setIsOnboarded(null);
       }
       setLoading(false);
@@ -68,10 +73,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (additionalInfo?.isNewUser) {
       const existingProfile = await getUserProfile(result.user.uid).catch(() => null);
       if (!existingProfile?.welcomeEmailSent) {
-        void triggerWelcomeEmail(result.user, result.user.displayName);
-        if (existingProfile) {
-          void updateUserProfile(result.user.uid, { welcomeEmailSent: true }).catch(() => {});
-        }
+        void triggerWelcomeEmail(result.user, result.user.displayName).then((res) => {
+          if (res.ok && existingProfile) {
+            void updateUserProfile(result.user.uid, { welcomeEmailSent: true }).catch(() => {});
+          }
+        });
       }
     }
   };

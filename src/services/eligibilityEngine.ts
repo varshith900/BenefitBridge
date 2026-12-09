@@ -5,9 +5,37 @@ import { getBenefitsCatalog } from './benefitService';
 import { getUserDocuments } from './documentService';
 import {
   calculateAgeFromDob,
+  deriveEducationFromRole,
   deriveEmploymentStatus,
+  getStateName,
+  normalizeStateCode,
   parseAnnualIncome,
 } from '../lib/profileUtils';
+
+function includesIgnoreCase(list: string[], value: string): boolean {
+  const target = value.trim().toLowerCase();
+  return list.some((item) => item.trim().toLowerCase() === target);
+}
+
+function hasAllWildcard(list: string[]): boolean {
+  return list.some((item) => {
+    const lower = item.trim().toLowerCase();
+    return lower === 'all' || lower === 'all india' || lower === 'pan india';
+  });
+}
+
+function parseNumericField(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
 
 // ─── Core Eligibility Evaluator ──────────────────────────────────────────────
 
@@ -23,29 +51,54 @@ export function evaluateEligibility(
   const missingDocs: string[] = [];
 
   const { eligibilityCriteria: c } = benefit;
+  const rawRecord = user as unknown as Record<string, unknown>;
   const income = parseAnnualIncome(user.annualIncome);
   const age = calculateAgeFromDob(user.dateOfBirth, user.age);
-  const effectiveEmployment = deriveEmploymentStatus(user.primaryRole, user.employmentStatus);
-  const effectiveAreaType = user.areaType || user.ruralUrban;
+  const effectivePrimaryRole = (
+    user.primaryRole ||
+    (typeof rawRecord.occupation === 'string' ? rawRecord.occupation : '') ||
+    (typeof rawRecord.role === 'string' ? rawRecord.role : '')
+  ).trim();
+  const effectiveEmployment = deriveEmploymentStatus(effectivePrimaryRole, user.employmentStatus);
+  const effectiveAreaType = (user.areaType || user.ruralUrban || '').trim();
+  const effectiveState = normalizeStateCode(user.state || user.domicileState);
+  const effectiveGender = user.gender?.trim() || '';
+  const effectiveCategory = user.category?.trim() || '';
+  const effectiveEducation = (
+    user.educationLevel ||
+    (typeof rawRecord.education === 'string' ? rawRecord.education : '')
+  ).trim();
+  const roleImpliedEducation = deriveEducationFromRole(effectivePrimaryRole);
+  const candidateEducationLevels = Array.from(
+    new Set([effectiveEducation, roleImpliedEducation].filter((v): v is string => Boolean(v)))
+  );
+  const effectiveExamPercentage = parseNumericField(user.lastExamPercentage);
+  const effectiveMaritalStatus = user.maritalStatus?.trim() || '';
+  const effectiveInstitutionType = user.institutionType?.trim() || '';
 
   // ── State ─────────────────────────────────────────────────────────────────
-  if (c.states && c.states.length > 0 && !c.states.includes('All')) {
-    if (!user.state) {
+  if (c.states && c.states.length > 0 && !hasAllWildcard(c.states)) {
+    const normalizedCriteriaStates = c.states
+      .map((s) => normalizeStateCode(s))
+      .filter((s): s is string => Boolean(s));
+    if (!effectiveState) {
       missing.push('State of residence not set in profile');
       missingFieldsSet.add('state');
-    } else if (c.states.includes(user.state)) {
-      satisfied.push(`Resident of eligible state (${user.state})`);
+    } else if (normalizedCriteriaStates.includes(effectiveState)) {
+      const stateLabel = getStateName(effectiveState) || effectiveState;
+      satisfied.push(`Resident of eligible state (${stateLabel})`);
     } else {
-      unmet.push(`Scheme available only in: ${c.states.join(', ')} (your state: ${user.state})`);
+      const stateLabel = getStateName(effectiveState) || effectiveState;
+      unmet.push(`Scheme available only in: ${c.states.join(', ')} (your state: ${stateLabel})`);
     }
   }
 
   // ── Area Type (Rural / Urban) ─────────────────────────────────────────────
-  if (c.areaTypes && c.areaTypes.length > 0 && !c.areaTypes.includes('All')) {
+  if (c.areaTypes && c.areaTypes.length > 0 && !hasAllWildcard(c.areaTypes)) {
     if (!effectiveAreaType) {
       missing.push('Area type (Rural/Urban) not set in profile');
       missingFieldsSet.add('areaType');
-    } else if (c.areaTypes.includes(effectiveAreaType)) {
+    } else if (includesIgnoreCase(c.areaTypes, effectiveAreaType)) {
       satisfied.push(`Area type (${effectiveAreaType}) qualifies`);
     } else {
       unmet.push(`Scheme targets ${c.areaTypes.join('/')} residents (your area: ${effectiveAreaType})`);
@@ -85,68 +138,101 @@ export function evaluateEligibility(
   }
 
   // ── Gender ────────────────────────────────────────────────────────────────
-  if (c.genders && c.genders.length > 0 && !c.genders.includes('All')) {
-    if (!user.gender) {
+  if (c.genders && c.genders.length > 0 && !hasAllWildcard(c.genders)) {
+    if (!effectiveGender) {
       missing.push('Gender not set in profile');
       missingFieldsSet.add('gender');
-    } else if (c.genders.includes(user.gender)) {
-      satisfied.push(`Gender (${user.gender}) qualifies`);
+    } else if (includesIgnoreCase(c.genders, effectiveGender)) {
+      satisfied.push(`Gender (${effectiveGender}) qualifies`);
     } else {
-      unmet.push(`Scheme restricted to: ${c.genders.join(', ')} (your profile: ${user.gender})`);
+      unmet.push(`Scheme restricted to: ${c.genders.join(', ')} (your profile: ${effectiveGender})`);
+    }
+  }
+
+  // ── Marital Status ────────────────────────────────────────────────────────
+  if (c.maritalStatuses && c.maritalStatuses.length > 0 && !hasAllWildcard(c.maritalStatuses)) {
+    if (!effectiveMaritalStatus) {
+      missing.push('Marital status not set in profile');
+      missingFieldsSet.add('maritalStatus');
+    } else if (includesIgnoreCase(c.maritalStatuses, effectiveMaritalStatus)) {
+      satisfied.push(`Marital status (${effectiveMaritalStatus}) qualifies`);
+    } else {
+      unmet.push(
+        `Scheme restricted to: ${c.maritalStatuses.join(', ')} (yours: ${effectiveMaritalStatus})`
+      );
     }
   }
 
   // ── Social Category (SC/ST/OBC/EWS/General) ───────────────────────────────
-  if (c.casteCriteria && c.casteCriteria.length > 0 && !c.casteCriteria.includes('All')) {
-    if (!user.category) {
+  if (c.casteCriteria && c.casteCriteria.length > 0 && !hasAllWildcard(c.casteCriteria)) {
+    if (!effectiveCategory) {
       missing.push(`Social category not set (eligible: ${c.casteCriteria.join(', ')})`);
       missingFieldsSet.add('category');
-    } else if (c.casteCriteria.includes(user.category)) {
-      satisfied.push(`Social category (${user.category}) qualifies`);
+    } else if (includesIgnoreCase(c.casteCriteria, effectiveCategory)) {
+      satisfied.push(`Social category (${effectiveCategory}) qualifies`);
     } else {
       unmet.push(
-        `Scheme restricted to ${c.casteCriteria.join(', ')} (your category: ${user.category})`
+        `Scheme restricted to ${c.casteCriteria.join(', ')} (your category: ${effectiveCategory})`
       );
     }
   }
 
   // ── Education ─────────────────────────────────────────────────────────────
-  if (c.educationLevels && c.educationLevels.length > 0 && !c.educationLevels.includes('All')) {
-    if (!user.educationLevel) {
+  if (c.educationLevels && c.educationLevels.length > 0 && !hasAllWildcard(c.educationLevels)) {
+    if (candidateEducationLevels.length === 0) {
       missing.push('Education level not set in profile');
       missingFieldsSet.add('educationLevel');
-    } else if (c.educationLevels.includes(user.educationLevel)) {
-      satisfied.push(`Education level (${user.educationLevel}) qualifies`);
+    } else {
+      const matchedEducation = candidateEducationLevels.find((lvl) =>
+        includesIgnoreCase(c.educationLevels!, lvl)
+      );
+      if (matchedEducation) {
+        satisfied.push(`Education level (${matchedEducation}) qualifies`);
+      } else {
+        unmet.push(
+          `Requires education level: ${c.educationLevels.join(', ')} (yours: ${candidateEducationLevels.join(' / ')})`
+        );
+      }
+    }
+  }
+
+  // ── Institution Type ──────────────────────────────────────────────────────
+  if (c.institutionTypes && c.institutionTypes.length > 0 && !hasAllWildcard(c.institutionTypes)) {
+    if (!effectiveInstitutionType) {
+      missing.push('Institution type not set in profile');
+      missingFieldsSet.add('institutionType');
+    } else if (includesIgnoreCase(c.institutionTypes, effectiveInstitutionType)) {
+      satisfied.push(`Institution type (${effectiveInstitutionType}) qualifies`);
     } else {
       unmet.push(
-        `Requires education level: ${c.educationLevels.join(', ')} (yours: ${user.educationLevel})`
+        `Requires institution type: ${c.institutionTypes.join(', ')} (yours: ${effectiveInstitutionType})`
       );
     }
   }
 
   // ── Employment / Primary Role ─────────────────────────────────────────────
-  if (c.employmentStatuses && c.employmentStatuses.length > 0) {
+  if (c.employmentStatuses && c.employmentStatuses.length > 0 && !hasAllWildcard(c.employmentStatuses)) {
     if (!effectiveEmployment) {
       missing.push('Primary role / employment status not set in profile');
       missingFieldsSet.add('primaryRole');
-    } else if (c.employmentStatuses.includes(effectiveEmployment)) {
-      satisfied.push(`Role/occupation (${user.primaryRole || effectiveEmployment}) qualifies`);
+    } else if (includesIgnoreCase(c.employmentStatuses, effectiveEmployment)) {
+      satisfied.push(`Role/occupation (${effectivePrimaryRole || effectiveEmployment}) qualifies`);
     } else {
       unmet.push(
-        `Scheme targets: ${c.employmentStatuses.join(', ')} (your status: ${user.primaryRole || effectiveEmployment})`
+        `Scheme targets: ${c.employmentStatuses.join(', ')} (your status: ${effectivePrimaryRole || effectiveEmployment})`
       );
     }
   }
 
-  if (c.eligibleRoles && c.eligibleRoles.length > 0) {
-    if (!user.primaryRole) {
+  if (c.eligibleRoles && c.eligibleRoles.length > 0 && !hasAllWildcard(c.eligibleRoles)) {
+    if (!effectivePrimaryRole) {
       missing.push('Primary role not set in profile');
       missingFieldsSet.add('primaryRole');
-    } else if (c.eligibleRoles.includes(user.primaryRole)) {
-      satisfied.push(`Primary role (${user.primaryRole}) qualifies`);
+    } else if (includesIgnoreCase(c.eligibleRoles, effectivePrimaryRole)) {
+      satisfied.push(`Primary role (${effectivePrimaryRole}) qualifies`);
     } else {
       unmet.push(
-        `Scheme restricted to roles: ${c.eligibleRoles.join(', ')} (yours: ${user.primaryRole})`
+        `Scheme restricted to roles: ${c.eligibleRoles.join(', ')} (yours: ${effectivePrimaryRole})`
       );
     }
   }
@@ -176,14 +262,14 @@ export function evaluateEligibility(
 
   // ── Minimum Exam Percentage ───────────────────────────────────────────────
   if (c.minPercentage !== undefined) {
-    if (user.lastExamPercentage === undefined || user.lastExamPercentage === null) {
+    if (effectiveExamPercentage === null) {
       missing.push(`Last exam percentage not set (minimum ${c.minPercentage}% required)`);
       missingFieldsSet.add('lastExamPercentage');
-    } else if (user.lastExamPercentage >= c.minPercentage) {
-      satisfied.push(`Exam score (${user.lastExamPercentage}%) meets minimum ${c.minPercentage}%`);
+    } else if (effectiveExamPercentage >= c.minPercentage) {
+      satisfied.push(`Exam score (${effectiveExamPercentage}%) meets minimum ${c.minPercentage}%`);
     } else {
       unmet.push(
-        `Minimum exam percentage required: ${c.minPercentage}% (yours: ${user.lastExamPercentage}%)`
+        `Minimum exam percentage required: ${c.minPercentage}% (yours: ${effectiveExamPercentage}%)`
       );
     }
   }

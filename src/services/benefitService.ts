@@ -36,6 +36,9 @@ function normalizeCriteria(raw: unknown): BenefitCriteria {
   const states = toStringArray(raw.states);
   if (states.length > 0) criteria.states = states;
 
+  const areaTypes = toStringArray(raw.areaTypes);
+  if (areaTypes.length > 0) criteria.areaTypes = areaTypes;
+
   if (typeof raw.maxAnnualIncome === 'number') criteria.maxAnnualIncome = raw.maxAnnualIncome;
   if (typeof raw.minAnnualIncome === 'number') criteria.minAnnualIncome = raw.minAnnualIncome;
 
@@ -44,6 +47,9 @@ function normalizeCriteria(raw: unknown): BenefitCriteria {
 
   const employmentStatuses = toStringArray(raw.employmentStatuses);
   if (employmentStatuses.length > 0) criteria.employmentStatuses = employmentStatuses;
+
+  const eligibleRoles = toStringArray(raw.eligibleRoles);
+  if (eligibleRoles.length > 0) criteria.eligibleRoles = eligibleRoles;
 
   if (typeof raw.ageMin === 'number') criteria.ageMin = raw.ageMin;
   if (typeof raw.ageMax === 'number') criteria.ageMax = raw.ageMax;
@@ -54,8 +60,25 @@ function normalizeCriteria(raw: unknown): BenefitCriteria {
   const casteCriteria = toStringArray(raw.casteCriteria);
   if (casteCriteria.length > 0) criteria.casteCriteria = casteCriteria;
 
+  const maritalStatuses = toStringArray(raw.maritalStatuses);
+  if (maritalStatuses.length > 0) criteria.maritalStatuses = maritalStatuses;
+
+  const institutionTypes = toStringArray(raw.institutionTypes);
+  if (institutionTypes.length > 0) criteria.institutionTypes = institutionTypes;
+
+  if (typeof raw.minPercentage === 'number') criteria.minPercentage = raw.minPercentage;
+
   if (typeof raw.requiresDisability === 'boolean') {
     criteria.requiresDisability = raw.requiresDisability;
+  }
+  if (typeof raw.bplRequired === 'boolean') {
+    criteria.bplRequired = raw.bplRequired;
+  }
+  if (typeof raw.minorityRequired === 'boolean') {
+    criteria.minorityRequired = raw.minorityRequired;
+  }
+  if (typeof raw.requiresAgriculturalLand === 'boolean') {
+    criteria.requiresAgriculturalLand = raw.requiresAgriculturalLand;
   }
 
   return criteria;
@@ -89,9 +112,31 @@ const VALID_CATEGORIES = new Set<Benefit['category']>([
   'Social Welfare',
 ]);
 
+const CATEGORY_ALIASES: Record<string, Benefit['category']> = {
+  scholarships: 'Education',
+  'scholarships & education': 'Education',
+  education: 'Education',
+  'healthcare & insurance': 'Healthcare',
+  healthcare: 'Healthcare',
+  'financial assistance & pensions': 'Financial Assistance',
+  'financial assistance': 'Financial Assistance',
+  'employment & skill loans': 'Employment',
+  employment: 'Employment',
+  'agriculture & farmers': 'Agriculture',
+  agriculture: 'Agriculture',
+  'housing & urban/rural welfare': 'Housing',
+  housing: 'Housing',
+  'social welfare & women/child': 'Social Welfare',
+  'social welfare': 'Social Welfare',
+};
+
 function normalizeCategory(value: unknown): Benefit['category'] {
-  if (typeof value === 'string' && VALID_CATEGORIES.has(value as Benefit['category'])) {
-    return value as Benefit['category'];
+  if (typeof value === 'string') {
+    if (VALID_CATEGORIES.has(value as Benefit['category'])) {
+      return value as Benefit['category'];
+    }
+    const alias = CATEGORY_ALIASES[value.trim().toLowerCase()];
+    if (alias) return alias;
   }
   return 'Social Welfare';
 }

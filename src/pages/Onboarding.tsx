@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
@@ -15,6 +15,7 @@ import {
   PRIMARY_ROLES,
   SOCIAL_CATEGORIES,
   deriveEmploymentStatus,
+  isProfileOnboardingComplete,
 } from '../lib/profileUtils';
 import type { BenefitInterestCategory } from '../types/user';
 import {
@@ -42,45 +43,78 @@ export function Onboarding() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const ownProfile =
+    user && userProfile && userProfile.uid === user.uid ? userProfile : null;
+  const activeUidRef = useRef<string | null>(user?.uid ?? null);
+
   // Step 1
-  const [fullName, setFullName] = useState(userProfile?.fullName || userProfile?.displayName || '');
-  const [dateOfBirth, setDateOfBirth] = useState(userProfile?.dateOfBirth || '');
-  const [gender, setGender] = useState(userProfile?.gender || '');
-  const [state, setState] = useState(userProfile?.state || '');
-  const [areaType, setAreaType] = useState(userProfile?.areaType || userProfile?.ruralUrban || '');
-  const [maritalStatus, setMaritalStatus] = useState(userProfile?.maritalStatus || '');
+  const [fullName, setFullName] = useState(
+    ownProfile?.fullName || ownProfile?.displayName || user?.displayName || ''
+  );
+  const [dateOfBirth, setDateOfBirth] = useState(ownProfile?.dateOfBirth || '');
+  const [gender, setGender] = useState(ownProfile?.gender || '');
+  const [state, setState] = useState(ownProfile?.state || '');
+  const [areaType, setAreaType] = useState(ownProfile?.areaType || ownProfile?.ruralUrban || '');
+  const [maritalStatus, setMaritalStatus] = useState(ownProfile?.maritalStatus || '');
 
   // Step 2
-  const [category, setCategory] = useState(userProfile?.category || '');
+  const [category, setCategory] = useState(ownProfile?.category || '');
   const [annualIncome, setAnnualIncome] = useState(
-    userProfile?.annualIncome !== undefined ? String(userProfile.annualIncome) : ''
+    ownProfile?.annualIncome !== undefined ? String(ownProfile.annualIncome) : ''
   );
-  const [isBpl, setIsBpl] = useState(Boolean(userProfile?.isBpl));
-  const [isMinority, setIsMinority] = useState(Boolean(userProfile?.isMinority));
-  const [hasDisability, setHasDisability] = useState(Boolean(userProfile?.hasDisability));
+  const [isBpl, setIsBpl] = useState(Boolean(ownProfile?.isBpl));
+  const [isMinority, setIsMinority] = useState(Boolean(ownProfile?.isMinority));
+  const [hasDisability, setHasDisability] = useState(Boolean(ownProfile?.hasDisability));
   const [disabilityPercentage, setDisabilityPercentage] = useState(
-    userProfile?.disabilityPercentage !== undefined ? String(userProfile.disabilityPercentage) : ''
+    ownProfile?.disabilityPercentage !== undefined ? String(ownProfile.disabilityPercentage) : ''
   );
 
   // Step 3
-  const [primaryRole, setPrimaryRole] = useState(userProfile?.primaryRole || '');
-  const [educationLevel, setEducationLevel] = useState(userProfile?.educationLevel || '');
-  const [institutionType, setInstitutionType] = useState(userProfile?.institutionType || '');
+  const [primaryRole, setPrimaryRole] = useState(ownProfile?.primaryRole || '');
+  const [educationLevel, setEducationLevel] = useState(ownProfile?.educationLevel || '');
+  const [institutionType, setInstitutionType] = useState(ownProfile?.institutionType || '');
   const [lastExamPercentage, setLastExamPercentage] = useState(
-    userProfile?.lastExamPercentage !== undefined ? String(userProfile.lastExamPercentage) : ''
+    ownProfile?.lastExamPercentage !== undefined ? String(ownProfile.lastExamPercentage) : ''
   );
   const [ownsAgriculturalLand, setOwnsAgriculturalLand] = useState(
-    Boolean(userProfile?.ownsAgriculturalLand)
+    Boolean(ownProfile?.ownsAgriculturalLand)
   );
   const [interestedCategories, setInterestedCategories] = useState<BenefitInterestCategory[]>(
-    userProfile?.interestedCategories || []
+    ownProfile?.interestedCategories || []
   );
 
+  // Reset form cleanly if the authenticated user changes so no prior user's state leaks
   useEffect(() => {
-    if (isOnboarded) {
-      navigate('/dashboard');
+    const nextUid = user?.uid ?? null;
+    if (activeUidRef.current === nextUid) return;
+    activeUidRef.current = nextUid;
+    setStep(1);
+    setError('');
+    setFullName(user?.displayName || '');
+    setDateOfBirth('');
+    setGender('');
+    setState('');
+    setAreaType('');
+    setMaritalStatus('');
+    setCategory('');
+    setAnnualIncome('');
+    setIsBpl(false);
+    setIsMinority(false);
+    setHasDisability(false);
+    setDisabilityPercentage('');
+    setPrimaryRole('');
+    setEducationLevel('');
+    setInstitutionType('');
+    setLastExamPercentage('');
+    setOwnsAgriculturalLand(false);
+    setInterestedCategories([]);
+  }, [user]);
+
+  useEffect(() => {
+    if (isOnboarded === true && isProfileOnboardingComplete(userProfile)) {
+      navigate('/dashboard', { replace: true });
     }
-  }, [isOnboarded, navigate]);
+  }, [isOnboarded, userProfile, navigate]);
 
   const toggleInterest = (cat: BenefitInterestCategory) => {
     setInterestedCategories((prev) =>
@@ -97,6 +131,7 @@ export function Onboarding() {
         uid: user.uid,
         email: user.email ?? null,
         displayName: user.displayName ?? null,
+        onboardingCompleted: true,
         onboardingSkipped: true,
       });
       await refreshOnboardingStatus();
@@ -108,9 +143,71 @@ export function Onboarding() {
     }
   };
 
-  const handleComplete = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
+  const validateStep = (targetStep: number): string | null => {
+    if (targetStep === 1) {
+      if (!fullName.trim()) {
+        return 'Please enter your full name in Step 1.';
+      }
+      if (!state) {
+        return 'Please select your State / Union Territory in Step 1.';
+      }
+      if (dateOfBirth) {
+        const dob = new Date(dateOfBirth);
+        if (Number.isNaN(dob.getTime()) || dob > new Date()) {
+          return 'Please enter a valid date of birth (not in the future).';
+        }
+      }
+    }
+
+    if (targetStep === 2) {
+      if (annualIncome.trim() !== '') {
+        const parsedIncome = Number(annualIncome);
+        if (!Number.isFinite(parsedIncome) || parsedIncome < 0) {
+          return 'Please enter a valid non-negative annual income in Step 2.';
+        }
+      }
+      if (hasDisability && disabilityPercentage.trim() !== '') {
+        const parsedDisability = Number(disabilityPercentage);
+        if (!Number.isFinite(parsedDisability) || parsedDisability < 0 || parsedDisability > 100) {
+          return 'Disability percentage must be between 0 and 100.';
+        }
+      }
+    }
+
+    if (targetStep === 3) {
+      if (lastExamPercentage.trim() !== '') {
+        const parsedExam = Number(lastExamPercentage);
+        if (!Number.isFinite(parsedExam) || parsedExam < 0 || parsedExam > 100) {
+          return 'Last exam percentage must be between 0 and 100.';
+        }
+      }
+    }
+
+    return null;
+  };
+
+  const handleNextStep = () => {
+    const validationError = validateStep(step);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setError('');
+    setStep((s) => Math.min(3, s + 1));
+  };
+
+  const handleComplete = async (e?: React.SyntheticEvent) => {
+    e?.preventDefault();
+    if (!user || step !== 3) return;
+
+    for (const s of [1, 2, 3]) {
+      const validationError = validateStep(s);
+      if (validationError) {
+        setError(validationError);
+        setStep(s);
+        return;
+      }
+    }
 
     setLoading(true);
     setError('');
@@ -149,7 +246,7 @@ export function Onboarding() {
         interestedCategories,
         onboardingCompleted: true,
         onboardingSkipped: false,
-      });
+      }, { clearEmptyFields: true });
       await refreshOnboardingStatus();
       navigate('/dashboard', { replace: true });
     } catch (err) {
@@ -158,8 +255,12 @@ export function Onboarding() {
         err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
       if (code === 'permission-denied' || code === 'unauthenticated') {
         setError('Your session expired or lacks permission. Please sign out and sign in again.');
+      } else if (code === 'unavailable' || code === 'deadline-exceeded') {
+        setError('Network or database connection timed out. Your answers are preserved—please try again.');
       } else {
-        setError('Failed to save your eligibility profile. Please try again.');
+        const message =
+          err instanceof Error && err.message ? ` (${err.message})` : '';
+        setError(`Failed to save your eligibility profile${message}. Your answers are preserved—please try again.`);
       }
       setLoading(false);
     }
@@ -206,7 +307,14 @@ export function Onboarding() {
               <button
                 key={s.id}
                 type="button"
-                onClick={() => setStep(s.id)}
+                onClick={() => {
+                  if (s.id < step) {
+                    setError('');
+                    setStep(s.id);
+                  } else if (s.id === step + 1) {
+                    handleNextStep();
+                  }
+                }}
                 className={`text-left p-3 rounded-xl border transition-all ${
                   isActive
                     ? 'bg-white dark:bg-slate-900 border-blue-500 shadow-sm'
@@ -247,7 +355,7 @@ export function Onboarding() {
             </div>
           )}
 
-          <form onSubmit={handleComplete}>
+          <form onSubmit={(e) => e.preventDefault()} autoComplete="off">
             <AnimatePresence mode="wait">
               {step === 1 && (
                 <motion.div
@@ -265,6 +373,7 @@ export function Onboarding() {
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="e.g. Aarav Sharma"
+                        autoComplete="off"
                       />
                     </div>
                     <div>
@@ -273,6 +382,7 @@ export function Onboarding() {
                         type="date"
                         value={dateOfBirth}
                         onChange={(e) => setDateOfBirth(e.target.value)}
+                        autoComplete="off"
                       />
                     </div>
                   </div>
@@ -379,6 +489,7 @@ export function Onboarding() {
                         value={annualIncome}
                         onChange={(e) => setAnnualIncome(e.target.value)}
                         placeholder="e.g. 240000"
+                        autoComplete="off"
                       />
                     </div>
                   </div>
@@ -425,6 +536,7 @@ export function Onboarding() {
                         value={disabilityPercentage}
                         onChange={(e) => setDisabilityPercentage(e.target.value)}
                         placeholder="e.g. 40"
+                        autoComplete="off"
                       />
                     </div>
                   )}
@@ -499,6 +611,7 @@ export function Onboarding() {
                         value={lastExamPercentage}
                         onChange={(e) => setLastExamPercentage(e.target.value)}
                         placeholder="e.g. 78.5"
+                        autoComplete="off"
                       />
                     </div>
                   </div>
@@ -544,9 +657,13 @@ export function Onboarding() {
             {/* Footer Navigation */}
             <div className="mt-8 pt-5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <Button
+                key={`step-${step}-back`}
                 type="button"
                 variant="outline"
-                onClick={() => setStep((s) => Math.max(1, s - 1))}
+                onClick={() => {
+                  setError('');
+                  setStep((s) => Math.max(1, s - 1));
+                }}
                 disabled={step === 1 || loading}
               >
                 <ArrowLeft className="h-4 w-4 mr-1.5" />
@@ -554,12 +671,21 @@ export function Onboarding() {
               </Button>
 
               {step < 3 ? (
-                <Button type="button" onClick={() => setStep((s) => Math.min(3, s + 1))}>
+                <Button
+                  key={`step-${step}-next`}
+                  type="button"
+                  onClick={handleNextStep}
+                >
                   Next Step
                   <ArrowRight className="h-4 w-4 ml-1.5" />
                 </Button>
               ) : (
-                <Button type="submit" disabled={loading}>
+                <Button
+                  key="step-3-submit"
+                  type="button"
+                  onClick={handleComplete}
+                  disabled={loading}
+                >
                   {loading ? 'Saving Profile...' : 'Complete Setup & Find Benefits'}
                   <ShieldCheck className="h-4 w-4 ml-1.5" />
                 </Button>

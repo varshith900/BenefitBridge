@@ -36,7 +36,7 @@ function resolveApiUrl(path: string): string {
     }
   }
 
-  return path;
+  return `https://benefit-bridge-pearl.vercel.app${path}`;
 }
 
 export async function submitSupportTicket(
@@ -136,11 +136,12 @@ export async function submitSupportTicket(
 export async function triggerWelcomeEmail(
   user: User,
   displayName?: string | null
-): Promise<void> {
+): Promise<{ ok: boolean }> {
   try {
-    const idToken = await user.getIdToken();
-    await fetch(resolveApiUrl('/api/welcome'), {
+    const idToken = await user.getIdToken(true);
+    const response = await fetch(resolveApiUrl('/api/welcome'), {
       method: 'POST',
+      keepalive: true,
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${idToken}`,
@@ -149,7 +150,9 @@ export async function triggerWelcomeEmail(
         displayName: displayName || user.displayName || undefined,
       }),
     });
+    return { ok: response.ok };
   } catch {
     // Intentionally swallow errors so signup UX is never delayed or blocked
+    return { ok: false };
   }
 }

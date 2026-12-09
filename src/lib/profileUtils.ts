@@ -88,6 +88,81 @@ export const INTEREST_CATEGORIES: BenefitInterestCategory[] = [
   'Women & Youth',
 ];
 
+const STATE_NAME_ALIASES: Record<string, string> = {
+  orissa: 'OR',
+  pondicherry: 'PY',
+  uttaranchal: 'UK',
+  'nct of delhi': 'DL',
+  'new delhi': 'DL',
+  'andaman and nicobar islands': 'AN',
+  'andaman and nicobar': 'AN',
+  'dadra and nagar haveli': 'DN',
+  'daman and diu': 'DN',
+  'dadra and nagar haveli and daman and diu': 'DN',
+  'jammu and kashmir': 'JK',
+};
+
+/**
+ * Normalizes a state code or full state/UT name to its canonical 2-letter code.
+ */
+export function normalizeStateCode(value?: string | null): string | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const upper = trimmed.toUpperCase();
+  const lower = trimmed.toLowerCase();
+
+  if (lower === 'all' || lower === 'all india' || lower === 'pan india' || lower === 'india') {
+    return 'ALL';
+  }
+
+  const byCode = INDIAN_STATES_AND_UTS.find((s) => s.code === upper);
+  if (byCode) return byCode.code;
+
+  const byName = INDIAN_STATES_AND_UTS.find(
+    (s) => s.name.toLowerCase() === lower || s.name.toLowerCase().replace('&', 'and') === lower.replace('&', 'and')
+  );
+  if (byName) return byName.code;
+
+  return STATE_NAME_ALIASES[lower] ?? upper;
+}
+
+/**
+ * Returns the display name for a 2-letter state/UT code, or the original value if unknown.
+ */
+export function getStateName(value?: string | null): string | undefined {
+  if (!value) return undefined;
+  const code = normalizeStateCode(value);
+  if (!code || code === 'ALL') return value.trim();
+  const match = INDIAN_STATES_AND_UTS.find((s) => s.code === code);
+  return match ? match.name : value.trim();
+}
+
+/**
+ * Returns true only when onboarding was explicitly completed or skipped.
+ * Never infers onboarding completion from partial Step 1/2 fields.
+ */
+export function isProfileOnboardingComplete(profile: UserProfile | null | undefined): boolean {
+  if (!profile) return false;
+  return profile.onboardingCompleted === true || profile.onboardingSkipped === true;
+}
+
+/**
+ * Derives current education level from a student primaryRole when applicable.
+ */
+export function deriveEducationFromRole(primaryRole?: string): string | undefined {
+  switch (primaryRole?.trim()) {
+    case 'Undergraduate':
+      return 'Undergraduate';
+    case 'Postgraduate':
+      return 'Postgraduate';
+    case 'PhD / Research':
+      return 'PhD / Research';
+    default:
+      return undefined;
+  }
+}
+
 /**
  * Derives legacy `employmentStatus` from `primaryRole` so existing
  * benefit criteria (`Student`, `Farmer`, `Employed`, `Self-Employed`, `Unemployed`)
@@ -97,23 +172,27 @@ export function deriveEmploymentStatus(
   primaryRole?: string,
   fallback?: string
 ): string | undefined {
-  if (!primaryRole) return fallback;
-  switch (primaryRole) {
+  const normalized = primaryRole?.trim();
+  if (!normalized) return fallback?.trim() || undefined;
+  switch (normalized) {
     case 'School Student':
     case 'Undergraduate':
     case 'Postgraduate':
     case 'PhD / Research':
+    case 'Student':
       return 'Student';
     case 'Farmer':
       return 'Farmer';
     case 'Salaried':
+    case 'Employed':
       return 'Employed';
     case 'Self-Employed / MSME':
+    case 'Self-Employed':
       return 'Self-Employed';
     case 'Unemployed':
       return 'Unemployed';
     default:
-      return fallback;
+      return fallback?.trim() || undefined;
   }
 }
 

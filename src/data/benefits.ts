@@ -53,6 +53,7 @@ export const CURATED_BENEFITS: Benefit[] = [
       'Financial assistance for construction of pucca houses for rural households who are houseless or living in kutcha/dilapidated houses. Assistance of ₹1.20 lakh in plain areas and ₹1.30 lakh in hilly/NE states.',
     eligibilityCriteria: {
       maxAnnualIncome: 250000,
+      areaTypes: ['Rural'],
       employmentStatuses: ['Unemployed', 'Farmer', 'Self-Employed'],
     },
     deadline: 'Ongoing',
@@ -101,6 +102,8 @@ export const CURATED_BENEFITS: Benefit[] = [
     eligibilityCriteria: {
       maxAnnualIncome: 200000,
       educationLevels: ['12th', 'Undergraduate', 'Graduate', 'Postgraduate'],
+      employmentStatuses: ['Student'],
+      minorityRequired: true,
     },
     deadline: 'Ongoing (Annual — typically October–November)',
     benefitAmount: 'Maintenance allowance (₹380–₹1,200/month) + course fee reimbursement',
@@ -129,6 +132,7 @@ export const CURATED_BENEFITS: Benefit[] = [
     eligibilityCriteria: {
       maxAnnualIncome: 250000,
       educationLevels: ['12th', 'Undergraduate', 'Graduate', 'Postgraduate'],
+      employmentStatuses: ['Student'],
       casteCriteria: ['SC'],
     },
     deadline: 'Ongoing (Annual)',
@@ -159,6 +163,7 @@ export const CURATED_BENEFITS: Benefit[] = [
       states: ['MH'],
       maxAnnualIncome: 800000,
       educationLevels: ['12th', 'Undergraduate', 'Graduate', 'Postgraduate'],
+      employmentStatuses: ['Student'],
     },
     deadline: 'Ongoing (Annual)',
     benefitAmount: 'Tuition fee reimbursement + maintenance allowance (varies by category and course)',
@@ -250,6 +255,7 @@ export const CURATED_BENEFITS: Benefit[] = [
       maxAnnualIncome: 300000,
       casteCriteria: ['SC'],
       educationLevels: ['Undergraduate', 'Postgraduate'],
+      employmentStatuses: ['Student'],
     },
     deadline: 'Ongoing',
     benefitAmount: 'Loan up to ₹20 lakh at 4% p.a. (women: 3.5% p.a.)',
@@ -327,6 +333,7 @@ export const CURATED_BENEFITS: Benefit[] = [
     description:
       'Guarantees 100 days of wage employment per year to rural households whose adult members volunteer to do unskilled manual work. Wage is ₹267 (Karnataka) to ₹374 (Haryana) per day, varying by state.',
     eligibilityCriteria: {
+      areaTypes: ['Rural'],
       employmentStatuses: ['Unemployed', 'Farmer'],
     },
     deadline: 'Ongoing',

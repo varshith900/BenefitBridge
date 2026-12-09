@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { isProfileOnboardingComplete } from '../lib/profileUtils';
 import { Loader2 } from 'lucide-react';
 
 interface ProtectedRouteProps {
@@ -9,10 +10,10 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, requireOnboarding = true }: ProtectedRouteProps) {
-  const { user, loading, isOnboarded } = useAuth();
+  const { user, userProfile, loading, isOnboarded } = useAuth();
   const location = useLocation();
 
-  if (loading) {
+  if (loading || (user && requireOnboarding && isOnboarded === null)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
         <Loader2 className="w-8 h-8 animate-spin text-emerald-600" />
@@ -28,7 +29,8 @@ export function ProtectedRoute({ children, requireOnboarding = true }: Protected
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (requireOnboarding && isOnboarded === false) {
+  const onboardingComplete = isProfileOnboardingComplete(userProfile);
+  if (requireOnboarding && (isOnboarded === false || !onboardingComplete)) {
     return <Navigate to="/onboarding" replace />;
   }
 
