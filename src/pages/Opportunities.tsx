@@ -17,6 +17,15 @@ import {
 import { Layout } from '../components/Layout';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/utils';
+import { getUserDocuments } from '../services/documentService';
+import type { DocumentMetadata } from '../types/document';
+import {
+  DocumentReadinessBadge,
+  DocumentReadinessChecklist,
+} from '../components/benefits/DocumentReadinessSection';
+import { BenefitSharePrintActions } from '../components/benefits/BenefitSharePrintActions';
+import { SourceTrustBadge } from '../components/benefits/SourceTrustBadge';
+import { logActivity } from '../services/activityService';
 
 type StatusFilter = 'All' | 'Eligible' | 'Potentially Eligible' | 'Not Eligible';
 const STATUS_FILTERS: StatusFilter[] = ['All', 'Eligible', 'Potentially Eligible', 'Not Eligible'];
@@ -137,7 +146,9 @@ export function Opportunities() {
   
   // Application Preparation Modal state
   const [selectedOpp, setSelectedOpp] = useState<RankedOpportunity | null>(null);
+  const [showRedirectConfirm, setShowRedirectConfirm] = useState(false);
   const [preparingAction, setPreparingAction] = useState(false);
+  const [uploadedDocs, setUploadedDocs] = useState<DocumentMetadata[]>([]);
 
   const applyRankedResponse = (res: Awaited<ReturnType<typeof getRankedBenefitsWithStatus>>) => {
     setOpportunities(res.opportunities);
@@ -169,6 +180,11 @@ export function Opportunities() {
   useEffect(() => {
     if (!user) return;
     let active = true;
+    getUserDocuments(user.uid)
+      .then((docs) => {
+        if (active) setUploadedDocs(docs);
+      })
+      .catch(() => {});
     getRankedBenefitsWithStatus(user.uid)
       .then(res => {
         if (!active) return;
@@ -257,10 +273,24 @@ export function Opportunities() {
         );
       }
 
-      // Open external portal in new tab
-      window.open(selectedOpp.benefit.provenance.applicationUrl, '_blank', 'noopener,noreferrer');
+      // Log external official portal redirect to AuditLog
+      await logActivity(user.uid, 'USER', 'OFFICIAL_PORTAL_REDIRECT', {
+        tool: 'SafeExternalRedirect',
+        target: selectedOpp.benefit.provenance.applicationUrl,
+        result: `Redirected to verified portal for ${selectedOpp.benefit.title}`,
+        status: 'SUCCESS',
+        relatedApplicationId: existing.id,
+      });
+
+      // Open external portal in new tab with safe URL fallback
+      const rawUrl = selectedOpp.benefit.provenance.applicationUrl || '';
+      const safeUrl = /^https?:\/\//i.test(rawUrl.trim()) ? rawUrl.trim() : null;
+      if (safeUrl) {
+        window.open(safeUrl, '_blank', 'noopener,noreferrer');
+      }
       
       // Close modal and navigate to the application detail page where confirmation will be prompted
+      setShowRedirectConfirm(false);
       setSelectedOpp(null);
       navigate(`/applications/${existing.id}`);
     } catch (err) {
@@ -484,6 +514,7 @@ export function Opportunities() {
                     <StatusBadge status={opp.result.status} />
                     <ConfidenceBadge level={opp.result.confidenceLevel} />
                     <ReadinessBadge readiness={opp.applicationReadiness} />
+                    <SourceTrustBadge benefit={opp.benefit} />
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded font-medium">
                       {opp.benefit.category}
                     </span>
@@ -510,6 +541,10 @@ export function Opportunities() {
                       <Calendar className="w-4 h-4 text-slate-400 dark:text-slate-500" />
                       {opp.benefit.deadline}
                     </div>
+                    <DocumentReadinessBadge
+                      requiredDocuments={opp.benefit.requiredDocuments}
+                      uploadedDocs={uploadedDocs}
+                    />
                   </div>
 
                   {opp.matchReason && opp.result.status !== 'Not Eligible' && (
@@ -612,7 +647,10 @@ export function Opportunities() {
               {/* Modal Header */}
               <div className="p-6 bg-gradient-to-r from-slate-900 to-slate-800 text-white relative">
                 <button
-                  onClick={() => setSelectedOpp(null)}
+                  onClick={() => {
+                    setShowRedirectConfirm(false);
+                    setSelectedOpp(null);
+                  }}
                   className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-full bg-slate-800/60 hover:bg-slate-700 transition-colors"
                 >
                   <X className="w-5 h-5" />
@@ -627,6 +665,9 @@ export function Opportunities() {
                 </div>
                 <h2 className="text-xl font-bold text-white font-heading leading-tight">{selectedOpp.benefit.title}</h2>
                 <p className="text-xs text-slate-300 mt-1">{selectedOpp.benefit.issuer}</p>
+                <div className="mt-2.5">
+                  <SourceTrustBadge benefit={selectedOpp.benefit} />
+                </div>
               </div>
 
               {/* Modal Content */}
@@ -645,8 +686,21 @@ export function Opportunities() {
                   </div>
                 </div>
 
+                {/* Share & Print Actions */}
+                <BenefitSharePrintActions
+                  benefit={selectedOpp.benefit}
+                  eligibilityResult={selectedOpp.result}
+                  uploadedDocs={uploadedDocs}
+                />
+
                 {/* Documents Checklist */}
-                <div>
+                <DocumentReadinessChecklist
+                  benefit={selectedOpp.benefit}
+                  eligibilityResult={selectedOpp.result}
+                  uploadedDocs={uploadedDocs}
+                />
+
+                <div className="hidden">
                   <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5 text-emerald-500" /> {t('opportunities.modalDocCheck')}
                   </h3>
@@ -692,33 +746,89 @@ export function Opportunities() {
                     Clicking <strong>{t('opportunities.openPortalBtn')}</strong> will create a live application tracking record in your workspace, preserve your progress, and take you to the verified government portal. When you finish, BenefitBridge will record your reference number and manage monitoring.
                   </p>
                 </div>
+                {/* Scam-Protection Notice */}
+                <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" /> {t('trust.scamNoticeTitle')}
+                  </p>
+                  <p className="text-[11px] leading-relaxed">
+                    {t('trust.scamNoticeBody')}
+                  </p>
+                </div>
               </div>
 
-              {/* Modal Actions */}
-              <div className="p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 flex flex-col sm:flex-row gap-3">
-                <button
-                  type="button"
-                  onClick={handlePrepareOnly}
-                  disabled={preparingAction}
-                  className="flex-1 px-4 py-3 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
-                >
-                  <FileText className="w-4 h-4" /> {t('opportunities.prepareBtn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleProceedToOfficialPortal}
-                  disabled={preparingAction}
-                  className="flex-1 px-4 py-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-md flex items-center justify-center gap-2"
-                >
-                  {preparingAction ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <>
-                      {t('opportunities.openPortalBtn')} <ExternalLink className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-              </div>
+              {/* Safe External Redirect Confirmation or Modal Actions */}
+              {showRedirectConfirm ? (
+                <div className="p-5 border-t border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        {t('trust.redirectConfirmTitle')}
+                      </p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
+                        <span className="font-semibold">{t('trust.redirectDestination')}:</span>{' '}
+                        <span className="font-mono break-all underline decoration-dotted text-emerald-800 dark:text-emerald-300">
+                          {selectedOpp.benefit.provenance.applicationUrl}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-[11px]">
+                    <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 font-semibold">
+                      {t('trust.docsReadySummary')}: {selectedOpp.benefit.requiredDocuments.length - selectedOpp.result.missingDocuments.length}/{selectedOpp.benefit.requiredDocuments.length}
+                    </span>
+                    {selectedOpp.result.missingDocuments.length > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 font-semibold">
+                        {t('trust.docsMissingSummary')}: {selectedOpp.result.missingDocuments.join(', ')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowRedirectConfirm(false)}
+                      disabled={preparingAction}
+                      className="flex-1 px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-colors"
+                    >
+                      {t('trust.stayHere')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleProceedToOfficialPortal}
+                      disabled={preparingAction}
+                      className="flex-1 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-md flex items-center justify-center gap-2"
+                    >
+                      {preparingAction ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <>
+                          {t('trust.continueToOfficialSite')} <ExternalLink className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 flex flex-col sm:flex-row gap-3">
+                  <button
+                    type="button"
+                    onClick={handlePrepareOnly}
+                    disabled={preparingAction}
+                    className="flex-1 px-4 py-3 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <FileText className="w-4 h-4" /> {t('opportunities.prepareBtn')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowRedirectConfirm(true)}
+                    disabled={preparingAction}
+                    className="flex-1 px-4 py-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-md flex items-center justify-center gap-2"
+                  >
+                    {t('opportunities.openPortalBtn')} <ExternalLink className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </motion.div>
           </div>
         )}

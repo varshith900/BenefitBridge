@@ -24,6 +24,8 @@ export interface UserProfile {
   uid: string;
   email: string | null;
   displayName: string | null;
+  phoneNumber?: string;
+  authMethod?: 'phone-pin' | 'email' | 'google' | string;
 
   // IDENTITY & LOCATION
   fullName?: string;

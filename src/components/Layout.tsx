@@ -83,6 +83,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         onFocus={() => prefetchRoute(item.path)}
         className={cn(
           'relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-colors text-left w-full cursor-pointer',
+          mobile && 'min-h-[44px]',
           isActive
             ? 'bg-[#FAF9F6] dark:bg-[#161F33] text-[#047857] dark:text-[#10B981] font-semibold border border-[#E5E7EB] dark:border-white/[0.08]'
             : 'text-[#475569] dark:text-[#94A3B8] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33]/60 hover:text-[#0F172A] dark:hover:text-[#F8FAFC] border border-transparent'
@@ -130,7 +131,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? t('common.switchToLight') : t('common.switchToDark')}
-            className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#090D16] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#090D16] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] transition-colors cursor-pointer"
           >
             {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -138,7 +139,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label={mobileMenuOpen ? t('nav.closeMenu') : t('nav.openMenu')}
-            className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F8FAFC] cursor-pointer"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F8FAFC] cursor-pointer"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
@@ -178,7 +179,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   setMobileMenuOpen(false);
                   setSupportOpen(true);
                 }}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-[#475569] dark:text-[#94A3B8] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33]/60 hover:text-[#0F172A] dark:hover:text-[#F8FAFC] transition-colors text-left w-full cursor-pointer"
+                className="min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-[#475569] dark:text-[#94A3B8] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33]/60 hover:text-[#0F172A] dark:hover:text-[#F8FAFC] transition-colors text-left w-full cursor-pointer"
               >
                 <LifeBuoy className="w-4 h-4 shrink-0" />
                 {t('nav.contactSupport')}
@@ -187,7 +188,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-left w-full cursor-pointer"
+                className="min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-left w-full cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 {t('nav.signOut')}
@@ -297,11 +298,46 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* MAIN CONTENT VIEWPORT */}
-      <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto">
+      <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-y-auto pb-20 lg:pb-0">
         <div className="flex-1 min-h-0 p-4 sm:p-6 lg:p-6 w-full max-w-[1440px] mx-auto flex flex-col">
           {children}
         </div>
       </main>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR (1-TAP ACCESS) */}
+      <nav
+        aria-label="Mobile bottom navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF]/95 dark:bg-[#111827]/95 backdrop-blur-md px-1 py-1 grid grid-cols-6 gap-0.5"
+      >
+        {[
+          WORKSPACE_NAV[0], // Dashboard
+          WORKSPACE_NAV[1], // Opportunities
+          RECORDS_NAV[0],   // Document Vault
+          WORKSPACE_NAV[2], // Applications
+          WORKSPACE_NAV[3], // Tasks
+          RECORDS_NAV[2],   // Profile
+        ].map((item) => {
+          const isActive = location.pathname === item.path;
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.path}
+              type="button"
+              onClick={() => navigate(item.path)}
+              onFocus={() => prefetchRoute(item.path)}
+              className={cn(
+                'min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-lg text-[10px] font-medium transition-colors cursor-pointer min-w-0',
+                isActive
+                  ? 'text-[#047857] dark:text-[#10B981] bg-[#047857]/10 dark:bg-[#10B981]/15 font-semibold'
+                  : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]'
+              )}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="truncate w-full text-center leading-tight">{t(item.nameKey)}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       <ContactSupportModal
         isOpen={supportOpen}

@@ -63,7 +63,7 @@ export function LanguageSelector({
         title={`${t('common.selectLanguage')}: ${languageMeta.nativeName}`}
         className={cn(
           'inline-flex items-center justify-between gap-1.5 rounded-lg border border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#111827] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] hover:border-[#0F172A]/20 dark:hover:border-white/20 transition-colors cursor-pointer select-none whitespace-nowrap',
-          compact ? 'h-8 px-2 text-xs font-medium' : 'h-9 px-2.5 text-xs font-medium',
+          compact ? 'min-h-[44px] sm:min-h-0 sm:h-8 px-2.5 sm:px-2 text-xs font-medium' : 'min-h-[44px] sm:min-h-0 sm:h-9 px-3 sm:px-2.5 text-xs font-medium',
           fullWidth && 'w-full h-auto py-2 px-2.5',
         )}
       >
@@ -104,7 +104,7 @@ export function LanguageSelector({
                   setOpen(false);
                 }}
                 className={cn(
-                  'w-full px-3 py-2 text-left flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer',
+                  'w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-left flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer',
                   selected
                     ? 'bg-[#047857]/10 dark:bg-[#10B981]/15 text-[#047857] dark:text-[#10B981] font-semibold'
                     : 'text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#FAF9F6] dark:hover:bg-[#161F33]',

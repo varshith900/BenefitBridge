@@ -45,6 +45,9 @@ import {
   validateDocumentFile,
 } from '../services/documentService';
 import type { DocumentMetadata } from '../types/document';
+import { DocumentReadinessBadge } from '../components/benefits/DocumentReadinessSection';
+import { BenefitSharePrintActions } from '../components/benefits/BenefitSharePrintActions';
+import { SourceTrustBadge } from '../components/benefits/SourceTrustBadge';
 import type { Application } from '../types/application';
 import type { Task } from '../types/task';
 import { PRIORITY_COLORS } from '../types/task';
@@ -61,6 +64,7 @@ export function Dashboard() {
   const [sending, setSending] = useState(false);
   const [topAction, setTopAction] = useState<RankedOpportunity | null>(null);
   const [extraRecommendations, setExtraRecommendations] = useState<RankedOpportunity[]>([]);
+  const [vaultDocs, setVaultDocs] = useState<DocumentMetadata[]>([]);
   const [topTask, setTopTask] = useState<Task | null>(null);
   const [upcomingRenewals, setUpcomingRenewals] = useState<Application[]>([]);
   const [voiceMode, setVoiceMode] = useState(false);
@@ -71,6 +75,8 @@ export function Dashboard() {
   } | null>(null);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [agentError, setAgentError] = useState<string | null>(null);
+  const [lastFailedQuery, setLastFailedQuery] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const voiceModeRef = useRef(voiceMode);
   useEffect(() => {
@@ -122,6 +128,7 @@ export function Dashboard() {
           getUserDocuments(user.uid),
         ]);
         if (!active) return;
+        setVaultDocs(docsData);
 
         const eligiblePreferred = opportunities.find(
           (r) => r.result.status === 'Eligible' && r.matchesPreference
@@ -159,6 +166,7 @@ export function Dashboard() {
 
         const resolvedProfile = profile ?? (await getUserProfile(user.uid));
         if (!active) return;
+        setVaultDocs(docsData);
         const profileDone = calculateProfileCompleteness(resolvedProfile).percentage;
         setStats({ profileDone, docs: docsData.length || 0, apps: apps.length });
       } catch (e) {
@@ -359,7 +367,7 @@ export function Dashboard() {
                         ? t('dashboard.stopListening')
                         : t('dashboard.listen')
                     }
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#047857] dark:hover:text-[#10B981] transition-colors cursor-pointer"
+                    className="min-h-[44px] sm:min-h-0 px-2 sm:px-0 -my-2 sm:my-0 inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#047857] dark:hover:text-[#10B981] transition-colors cursor-pointer"
                   >
                     {isSpeaking && speakingMessageId === action.id ? (
                       <>
@@ -438,11 +446,29 @@ export function Dashboard() {
                 </span>
               </p>
 
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <SourceTrustBadge benefit={topAction.benefit} />
+                <DocumentReadinessBadge
+                  requiredDocuments={topAction.benefit.requiredDocuments}
+                  uploadedDocs={vaultDocs}
+                />
+              </div>
+
               {topAction.matchReason && (
                 <p className="mt-2.5 text-[11px] font-medium text-[#047857] dark:text-[#10B981] bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-500/20 rounded-lg px-2.5 py-1.5 leading-snug">
                   {topAction.matchReason}
                 </p>
               )}
+
+              <div className="mt-3">
+                <BenefitSharePrintActions
+                  benefit={topAction.benefit}
+                  eligibilityResult={topAction.result}
+                  uploadedDocs={vaultDocs}
+                  matchReason={topAction.matchReason}
+                  compact
+                />
+              </div>
 
               {extraRecommendations.length > 0 && (
                 <div className="mt-3 pt-2.5 border-t border-[#E5E7EB]/70 dark:border-white/[0.06] space-y-1.5">
@@ -818,7 +844,7 @@ export function Dashboard() {
 
           {/* Pinned Bottom Prompt Composer */}
           <div className="shrink-0 p-4 bg-[#FFFFFF] dark:bg-[#111827] border-t border-[#E5E7EB] dark:border-white/[0.08]">
-            {(attachedDoc || isListening || voiceError || uploadError) && (
+            {(attachedDoc || isListening || voiceError || uploadError || agentError) && (
               <div className="mb-2.5 flex flex-wrap items-center gap-2">
                 {attachedDoc && (
                   <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#FAF9F6] dark:bg-[#090D16] border border-[#E5E7EB] dark:border-white/[0.12] text-xs">
@@ -852,17 +878,35 @@ export function Dashboard() {
                   </div>
                 )}
 
-                {(voiceError || uploadError) && (
-                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-500/30 text-xs text-red-700 dark:text-red-300">
-                    <span className="truncate max-w-[300px]">{voiceError || uploadError}</span>
+                {(voiceError || uploadError || agentError) && (
+                  <div className="inline-flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-500/30 text-xs text-red-700 dark:text-red-300">
+                    <span className="truncate max-w-[260px] sm:max-w-[340px]">
+                      {voiceError || uploadError || agentError}
+                    </span>
+                    {agentError && lastFailedQuery && !sending && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const retryQuery = lastFailedQuery;
+                          setAgentError(null);
+                          setLastFailedQuery(null);
+                          void handleSend(undefined, retryQuery);
+                        }}
+                        className="min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors cursor-pointer"
+                      >
+                        Retry
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
                         clearVoiceError();
                         setUploadError(null);
+                        setAgentError(null);
+                        setLastFailedQuery(null);
                       }}
                       aria-label="Dismiss error"
-                      className="hover:opacity-80 cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center hover:opacity-80 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>

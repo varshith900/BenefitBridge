@@ -8,6 +8,7 @@ import {
   signOut,
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
+import { isPhoneAuthEmail, toPhoneAuthPassword, validatePin } from '../lib/phonePinAuth';
 import { useAuth } from '../hooks/useAuth';
 import { useLanguage } from '../hooks/useLanguage';
 import { Input } from '../components/ui/Input';
@@ -758,8 +759,19 @@ export function Profile() {
                       <Input
                         type="password"
                         value={reauthPassword}
-                        onChange={(e) => setReauthPassword(e.target.value)}
-                        placeholder="Your account password"
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setReauthPassword(
+                            isPhoneAuthEmail(user?.email) ? val.replace(/\D/g, '').slice(0, 4) : val,
+                          );
+                        }}
+                        inputMode={isPhoneAuthEmail(user?.email) ? 'numeric' : undefined}
+                        maxLength={isPhoneAuthEmail(user?.email) ? 4 : undefined}
+                        placeholder={
+                          isPhoneAuthEmail(user?.email)
+                            ? 'Enter your 4-digit PIN'
+                            : 'Your account password'
+                        }
                         disabled={deleting}
                       />
                     </div>
@@ -795,7 +807,10 @@ export function Profile() {
                             (p) => p.providerId === 'password',
                           );
                           if (hasPasswordProvider && user.email) {
-                            const cred = EmailAuthProvider.credential(user.email, reauthPassword);
+                            const secret = isPhoneAuthEmail(user.email)
+                              ? toPhoneAuthPassword(validatePin(reauthPassword))
+                              : reauthPassword;
+                            const cred = EmailAuthProvider.credential(user.email, secret);
                             await reauthenticateWithCredential(user, cred);
                           } else {
                             await reauthenticateWithPopup(user, new GoogleAuthProvider());

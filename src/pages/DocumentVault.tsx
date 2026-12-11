@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useLanguage } from '../hooks/useLanguage';
 import { Button } from '../components/ui/Button';
@@ -92,13 +93,15 @@ function getStatusBadgeClasses(status: DocumentMetadata['status']): string {
 export function DocumentVault() {
   const { user } = useAuth();
   const { t, languageMeta } = useLanguage();
+  const [searchParams] = useSearchParams();
+  const initialDocType = searchParams.get('docType')?.trim() ?? '';
   const [documents, setDocuments] = useState<DocumentMetadata[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Upload form state
-  const [selectedType, setSelectedType] = useState<string>('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedType, setSelectedType] = useState<string>(initialDocType);
+  const [searchQuery, setSearchQuery] = useState(initialDocType);
   const [file, setFile] = useState<File | null>(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);

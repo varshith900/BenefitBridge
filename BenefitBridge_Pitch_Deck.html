@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BenefitBridge — Hackathon Pitch Deck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b1117;
+      --surface: #121a24;
+      --surface-2: #182230;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.14);
+      --blue: #38bdf8;
+      --blue-soft: rgba(56, 189, 248, 0.14);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .deck {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 48px 72px 84px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(32px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      background:
+        radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.10), transparent 38%),
+        radial-gradient(circle at 12% 88%, rgba(56, 189, 248, 0.08), transparent 40%),
+        var(--bg);
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0);
+    }
+
+    .slide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 28px;
+      padding: 16px 0;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-size: clamp(40px, 4.4vw, 62px);
+      font-weight: 400;
+      line-height: 1.06;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+    }
+
+    h2 {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-size: clamp(34px, 3.6vw, 50px);
+      font-weight: 400;
+      line-height: 1.1;
+      color: #ffffff;
+    }
+
+    .subtitle {
+      font-size: 18px;
+      line-height: 1.55;
+      color: var(--muted);
+      max-width: 820px;
+      margin-top: 10px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-accent {
+      border-top: 3px solid var(--accent);
+    }
+
+    .card-rose {
+      border-top: 3px solid var(--rose);
+    }
+
+    .card-blue {
+      border-top: 3px solid var(--blue);
+    }
+
+    .card-gold {
+      border-top: 3px solid var(--gold);
+    }
+
+    .card-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 9px;
+      border-radius: 6px;
+      width: fit-content;
+    }
+
+    .tag-emerald { background: var(--accent-soft); color: var(--accent); }
+    .tag-rose { background: var(--rose-soft); color: var(--rose); }
+    .tag-blue { background: var(--blue-soft); color: var(--blue); }
+    .tag-gold { background: var(--gold-soft); color: var(--gold); }
+
+    .card h3 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .card p {
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .stat-num {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-size: 42px;
+      line-height: 1;
+      color: #ffffff;
+    }
+
+    .flow-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 22px;
+    }
+
+    .flow-step {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .flow-step strong {
+      font-size: 14px;
+      color: #ffffff;
+    }
+
+    .flow-step span {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .flow-arrow {
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .tech-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .tech-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+    }
+
+    .controls {
+      position: fixed;
+      bottom: 20px;
+      left: 72px;
+      right: 72px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 20;
+    }
+
+    .nav-btns {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    button:hover:not(:disabled) {
+      background: #223044;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .dots {
+      display: flex;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      transition: width 0.25s, background 0.25s;
+    }
+
+    .dot.active {
+      width: 24px;
+      background: var(--accent);
+    }
+
+    .hint {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <!-- SLIDE 1: TITLE & THE PROBLEM -->
+    <section class="slide active" data-slide="1">
+      <header class="slide-header">
+        <div class="brand"><span class="brand-dot"></span> BenefitBridge</div>
+        <div class="pill">01 / 04 · THE PROBLEM</div>
+      </header>
+
+      <div class="slide-body">
+        <div>
+          <div class="eyebrow">Civic Benefit Access Gap</div>
+          <h1>Public benefits exist.<br>Accessing them is broken.</h1>
+          <p class="subtitle">
+            Citizens lose critical healthcare, education, and financial support because welfare systems are fragmented, opaque, and built for bureaucracy—not people.
+          </p>
+        </div>
+
+        <div class="grid-4">
+          <div class="card card-rose">
+            <span class="card-tag tag-rose">01 · Fragmentation</span>
+            <h3>Scattered Portals</h3>
+            <p>Schemes are siloed across dozens of portals with inconsistent forms, deadlines, and terminology.</p>
+          </div>
+          <div class="card card-rose">
+            <span class="card-tag tag-rose">02 · Opacity</span>
+            <h3>Complex Eligibility</h3>
+            <p>Citizens cannot tell which schemes they qualify for without reading dense policy documents.</p>
+          </div>
+          <div class="card card-rose">
+            <span class="card-tag tag-rose">03 · Friction</span>
+            <h3>Document Overload</h3>
+            <p>Repeatedly gathering, formatting, and uploading PDFs/IDs causes high application drop-off.</p>
+          </div>
+          <div class="card card-rose">
+            <span class="card-tag tag-rose">04 · Exclusion</span>
+            <h3>Language &amp; Literacy</h3>
+            <p>Text-heavy forms exclude elderly, rural, and non-technical citizens who need support most.</p>
+          </div>
+        </div>
+      </div>
+
+      <div></div>
+    </section>
+
+    <!-- SLIDE 2: SOLUTION & BUILD SO FAR -->
+    <section class="slide" data-slide="2">
+      <header class="slide-header">
+        <div class="brand"><span class="brand-dot"></span> BenefitBridge</div>
+        <div class="pill">02 / 04 · SOLUTION &amp; BUILD SO FAR</div>
+      </header>
+
+      <div class="slide-body">
+        <div>
+          <div class="eyebrow">Autonomous AI Case Manager</div>
+          <h2>One intelligent workspace from discovery to renewal.</h2>
+          <p class="subtitle">
+            BenefitBridge pairs a Gemini tool-calling agent with a secure Document Vault, voice-first interaction, and an eligibility engine.
+          </p>
+        </div>
+
+        <div class="flow-bar">
+          <div class="flow-step">
+            <strong>1. Profile &amp; Vault</strong>
+            <span>Demographics, income &amp; secure PDF/image storage</span>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <strong>2. Eligibility Engine</strong>
+            <span>Matches &amp; ranks schemes by confidence &amp; priority</span>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <strong>3. Autonomous Agent</strong>
+            <span>Gemini orchestrator inspects vault &amp; guides actions</span>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <strong>4. Lifecycle Tracking</strong>
+            <span>Applications, tasks, renewals &amp; auditable log</span>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card card-accent">
+            <span class="card-tag tag-emerald">Built · AI Workspace</span>
+            <h3>Gemini Tool-Calling Agent</h3>
+            <p>Autonomous orchestrator (<code>orchestrator.ts</code>) inspects user profiles, Document Vault, and active applications in real time.</p>
+          </div>
+          <div class="card card-blue">
+            <span class="card-tag tag-blue">Built · Accessibility</span>
+            <h3>Voice-to-Voice Interaction</h3>
+            <p>Zero-cost browser STT (<code>en-IN</code> / <code>en-US</code>) &amp; TTS (<code>useVoiceAgent.ts</code>) with live transcripts and per-message playback.</p>
+          </div>
+          <div class="card card-gold">
+            <span class="card-tag tag-gold">Built · Security &amp; Vault</span>
+            <h3>Document Vault &amp; AuditLog</h3>
+            <p>Firestore-backed vault with in-chat uploads (&lt;700 KB), application tracking, task reminders, and full auditability.</p>
+          </div>
+        </div>
+      </div>
+
+      <div></div>
+    </section>
+
+    <!-- SLIDE 3: SOCIAL IMPACT -->
+    <section class="slide" data-slide="3">
+      <header class="slide-header">
+        <div class="brand"><span class="brand-dot"></span> BenefitBridge</div>
+        <div class="pill">03 / 04 · SOCIAL IMPACT</div>
+      </header>
+
+      <div class="slide-body">
+        <div>
+          <div class="eyebrow">Bridging the Last Mile</div>
+          <h2>Turning welfare eligibility into real-world outcomes.</h2>
+          <p class="subtitle">
+            Designed for low-income families, students, elderly citizens, and community caseworkers navigating complex public systems.
+          </p>
+        </div>
+
+        <div class="grid-3">
+          <div class="card card-accent">
+            <div class="stat-num">Voice-First</div>
+            <h3>Digital &amp; Literacy Inclusion</h3>
+            <p>Speech-to-Text and Text-to-Speech remove keyboard and reading barriers for underserved and elderly citizens.</p>
+          </div>
+          <div class="card card-blue">
+            <div class="stat-num">10x Faster</div>
+            <h3>From Weeks to Minutes</h3>
+            <p>Replaces manual portal hunting with ranked benefit matches and reusable documents stored once in the Vault.</p>
+          </div>
+          <div class="card card-gold">
+            <div class="stat-num">Zero Drop-Off</div>
+            <h3>Continuous Protection</h3>
+            <p>Proactive task tracking and renewal alerts prevent eligible households from losing active benefits.</p>
+          </div>
+        </div>
+      </div>
+
+      <div></div>
+    </section>
+
+    <!-- SLIDE 4: VALIDATION & ROADMAP -->
+    <section class="slide" data-slide="4">
+      <header class="slide-header">
+        <div class="brand"><span class="brand-dot"></span> BenefitBridge</div>
+        <div class="pill">04 / 04 · VALIDATION &amp; ROADMAP</div>
+      </header>
+
+      <div class="slide-body">
+        <div>
+          <div class="eyebrow">Production-Grade Foundation</div>
+          <h2>Validated architecture, ready to pilot and scale.</h2>
+          <p class="subtitle">
+            Built end-to-end with strict type safety, security rules, and automated verification—not a static mockup.
+          </p>
+        </div>
+
+        <div class="grid-2">
+          <div class="card card-accent">
+            <span class="card-tag tag-emerald">Technical Validation</span>
+            <h3>Verified End-to-End Stack</h3>
+            <p>
+              • Production build verified with <code>tsc -b</code> &amp; <code>oxlint</code><br>
+              • Cloud Functions unit tests passing (<code>functions/</code>)<br>
+              • Authenticated Gemini API proxy &amp; <code>firestore.rules</code><br>
+              • User-controlled Danger Zone for full data deletion
+            </p>
+          </div>
+          <div class="card card-blue">
+            <span class="card-tag tag-blue">Next 90 Days</span>
+            <h3>Pilot &amp; Scale Roadmap</h3>
+            <p>
+              • <strong>Phase 1:</strong> Pilot with local NGOs &amp; civic help desks<br>
+              • <strong>Phase 2:</strong> Expand regional language voice support<br>
+              • <strong>Phase 3:</strong> Direct API &amp; form-fill integrations with state portals
+            </p>
+          </div>
+        </div>
+
+        <div class="tech-strip">
+          <span class="tech-chip">React 19</span>
+          <span class="tech-chip">TypeScript</span>
+          <span class="tech-chip">Tailwind CSS v4</span>
+          <span class="tech-chip">Firebase Auth &amp; Firestore</span>
+          <span class="tech-chip">Cloud Functions</span>
+          <span class="tech-chip">Google Gemini Tool-Calling</span>
+          <span class="tech-chip">Web Speech API</span>
+        </div>
+      </div>
+
+      <div></div>
+    </section>
+  </div>
+
+  <div class="controls">
+    <div class="nav-btns">
+      <button id="prevBtn" onclick="changeSlide(-1)">← Previous</button>
+      <button id="nextBtn" onclick="changeSlide(1)">Next →</button>
+    </div>
+    <div class="dots" id="dots"></div>
+    <div class="hint">Use ← / → keys to navigate</div>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const dotsContainer = document.getElementById('dots');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    let current = 0;
+
+    slides.forEach((_, idx) => {
+      const dot = document.createElement('div');
+      dot.className = 'dot' + (idx === 0 ? ' active' : '');
+      dot.onclick = () => goToSlide(idx);
+      dotsContainer.appendChild(dot);
+    });
+
+    function goToSlide(index) {
+      slides[current].classList.remove('active');
+      dotsContainer.children[current].classList.remove('active');
+      current = Math.max(0, Math.min(slides.length - 1, index));
+      slides[current].classList.add('active');
+      dotsContainer.children[current].classList.add('active');
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === slides.length - 1;
+    }
+
+    function changeSlide(delta) {
+      goToSlide(current + delta);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') changeSlide(1);
+      if (e.key === 'ArrowLeft') changeSlide(-1);
+    });
+
+    goToSlide(0);
+  </script>
+</body>
+</html>

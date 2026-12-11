@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import type { EligibilityPreviewState } from '../components/QuickEligibilityPreview';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { updateUserProfile } from '../services/userService';
@@ -38,7 +39,10 @@ const STEPS = [
 
 export function Onboarding() {
   const { user, userProfile, isOnboarded, refreshOnboardingStatus } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
+  const preview = (location.state as { eligibilityPreview?: EligibilityPreviewState } | null)
+    ?.eligibilityPreview;
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -53,14 +57,16 @@ export function Onboarding() {
   );
   const [dateOfBirth, setDateOfBirth] = useState(ownProfile?.dateOfBirth || '');
   const [gender, setGender] = useState(ownProfile?.gender || '');
-  const [state, setState] = useState(ownProfile?.state || '');
+  const [state, setState] = useState(ownProfile?.state || preview?.state || '');
   const [areaType, setAreaType] = useState(ownProfile?.areaType || ownProfile?.ruralUrban || '');
   const [maritalStatus, setMaritalStatus] = useState(ownProfile?.maritalStatus || '');
 
   // Step 2
   const [category, setCategory] = useState(ownProfile?.category || '');
   const [annualIncome, setAnnualIncome] = useState(
-    ownProfile?.annualIncome !== undefined ? String(ownProfile.annualIncome) : ''
+    ownProfile?.annualIncome !== undefined
+      ? String(ownProfile.annualIncome)
+      : preview?.annualIncome || ''
   );
   const [isBpl, setIsBpl] = useState(Boolean(ownProfile?.isBpl));
   const [isMinority, setIsMinority] = useState(Boolean(ownProfile?.isMinority));
@@ -70,7 +76,7 @@ export function Onboarding() {
   );
 
   // Step 3
-  const [primaryRole, setPrimaryRole] = useState(ownProfile?.primaryRole || '');
+  const [primaryRole, setPrimaryRole] = useState(ownProfile?.primaryRole || preview?.primaryRole || '');
   const [educationLevel, setEducationLevel] = useState(ownProfile?.educationLevel || '');
   const [institutionType, setInstitutionType] = useState(ownProfile?.institutionType || '');
   const [lastExamPercentage, setLastExamPercentage] = useState(

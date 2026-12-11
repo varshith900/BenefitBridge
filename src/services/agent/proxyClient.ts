@@ -22,17 +22,40 @@ export class GeminiProxyError extends Error {
   }
 }
 
+const GEMINI_PROXY_TIMEOUT_MS = 25000;
+
 export async function callGeminiProxy<T>(payload: Record<string, unknown>): Promise<T> {
   const idToken = await getAuthIdToken();
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), GEMINI_PROXY_TIMEOUT_MS);
 
-  const response = await fetch(GEMINI_PROXY_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify(payload),
-  });
+  let response: Response;
+  try {
+    response = await fetch(GEMINI_PROXY_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new GeminiProxyError(
+        'The AI assistant is taking longer than expected. Please try again.',
+        504,
+        'TIMEOUT'
+      );
+    }
+    throw new GeminiProxyError(
+      'Unable to reach the AI assistant right now. Please check your connection and try again.',
+      503,
+      'NETWORK_ERROR'
+    );
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 
   const rawText = await response.text();
   let parsed: Record<string, unknown> | null = null;

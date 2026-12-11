@@ -8,6 +8,8 @@ export interface AuthContextType {
   loading: boolean;
   isOnboarded: boolean | null; // null means we are still checking
   signInWithGoogle: () => Promise<void>;
+  signUpWithPhonePin: (phone: string, pin: string, fullName?: string) => Promise<void>;
+  signInWithPhonePin: (phone: string, pin: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshOnboardingStatus: () => Promise<void>;
 }

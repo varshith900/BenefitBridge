@@ -22,6 +22,7 @@ import {
 import { Logo } from '../components/Logo';
 import { ContactSupportModal } from '../components/ContactSupportModal';
 import { HeroVisual } from '../components/landing/HeroVisual';
+import { QuickEligibilityPreview } from '../components/QuickEligibilityPreview';
 import { LanguageSelector } from '../components/LanguageSelector';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
@@ -423,6 +424,8 @@ export function Landing() {
             </div>
           </div>
         </section>
+
+        <QuickEligibilityPreview />
 
         {/* CREDIBILITY & COVERAGE STRIP */}
         <section

@@ -14,6 +14,12 @@ import {
   AuthPrimaryButton,
   GoogleAuthButton,
 } from '../components/auth/AuthFormPrimitives';
+import {
+  AuthModeTabs,
+  AuthPhoneField,
+  AuthPinField,
+  type AuthMode,
+} from '../components/auth/PhonePinFields';
 
 interface LocationState {
   from?: {
@@ -24,11 +30,14 @@ interface LocationState {
 }
 
 export function Login() {
-  const { signInWithGoogle } = useAuth();
+  const { signInWithGoogle, signInWithPhonePin } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
 
+  const [authMode, setAuthMode] = useState<AuthMode>('phone-pin');
+  const [phone, setPhone] = useState('');
+  const [pin, setPin] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -41,6 +50,25 @@ export function Login() {
     fromLocation.pathname !== '/signup'
       ? `${fromLocation.pathname}${fromLocation.search ?? ''}${fromLocation.hash ?? ''}`
       : '/dashboard';
+
+  const handlePhonePinLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!phone || !pin) {
+      setError(t('auth.fillAllFields'));
+      return;
+    }
+
+    setError('');
+    setLoading(true);
+    try {
+      await signInWithPhonePin(phone, pin);
+      navigate(redirectTo, { replace: true });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('auth.mobilePinInvalid'));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleEmailLogin = async (e: FormEvent) => {
     e.preventDefault();
@@ -94,26 +122,56 @@ export function Login() {
       }
       companionDescription={t('auth.login.companionDesc')}
     >
+      <AuthModeTabs
+        mode={authMode}
+        onChange={(mode) => {
+          setAuthMode(mode);
+          setError('');
+        }}
+        disabled={loading}
+      />
+
       <AuthErrorBanner message={error} />
 
-      <form onSubmit={handleEmailLogin} className="space-y-4">
-        <AuthEmailField value={email} onChange={setEmail} disabled={loading} />
+      {authMode === 'phone-pin' ? (
+        <form onSubmit={handlePhonePinLogin} className="space-y-4">
+          <AuthPhoneField value={phone} onChange={setPhone} disabled={loading} />
 
-        <AuthPasswordField
-          value={password}
-          onChange={setPassword}
-          autoComplete="current-password"
-          disabled={loading}
-        />
-
-        <div className="pt-1">
-          <AuthPrimaryButton
-            label={t('auth.login.submit')}
-            loadingLabel={t('auth.login.submitting')}
-            isLoading={loading}
+          <AuthPinField
+            label={t('auth.login.pinLabel')}
+            value={pin}
+            onChange={setPin}
+            disabled={loading}
           />
-        </div>
-      </form>
+
+          <div className="pt-1">
+            <AuthPrimaryButton
+              label={t('auth.login.submit')}
+              loadingLabel={t('auth.login.submitting')}
+              isLoading={loading}
+            />
+          </div>
+        </form>
+      ) : (
+        <form onSubmit={handleEmailLogin} className="space-y-4">
+          <AuthEmailField value={email} onChange={setEmail} disabled={loading} />
+
+          <AuthPasswordField
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+            disabled={loading}
+          />
+
+          <div className="pt-1">
+            <AuthPrimaryButton
+              label={t('auth.login.submit')}
+              loadingLabel={t('auth.login.submitting')}
+              isLoading={loading}
+            />
+          </div>
+        </form>
+      )}
 
       <AuthDivider />
 

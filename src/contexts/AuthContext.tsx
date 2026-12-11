@@ -4,12 +4,23 @@ import {
   onAuthStateChanged, 
   GoogleAuthProvider, 
   getAdditionalUserInfo,
-  signInWithPopup, 
+  signInWithPopup,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile,
   signOut as firebaseSignOut 
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { isProfileOnboardingComplete } from '../lib/profileUtils';
-import { getUserProfile, updateUserProfile } from '../services/userService';
+import {
+  isPhoneAuthEmail,
+  normalizeIndianMobile,
+  toPhoneAuthEmail,
+  toPhoneAuthPassword,
+  translatePhonePinAuthError,
+  validatePin,
+} from '../lib/phonePinAuth';
+import { createUserProfile, getUserProfile, updateUserProfile } from '../services/userService';
 import { triggerWelcomeEmail } from '../services/emailService';
 import { scheduleRoutePrefetch } from '../lib/routePrefetch';
 import type { UserProfile } from '../types/user';
@@ -70,7 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const provider = new GoogleAuthProvider();
     const result = await signInWithPopup(auth, provider);
     const additionalInfo = getAdditionalUserInfo(result);
-    if (additionalInfo?.isNewUser) {
+    if (additionalInfo?.isNewUser && !isPhoneAuthEmail(result.user.email)) {
       const existingProfile = await getUserProfile(result.user.uid).catch(() => null);
       if (!existingProfile?.welcomeEmailSent) {
         void triggerWelcomeEmail(result.user, result.user.displayName).then((res) => {
@@ -82,12 +93,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const signUpWithPhonePin = async (phone: string, pin: string, fullName?: string) => {
+    const digits = normalizeIndianMobile(phone);
+    const validPin = validatePin(pin);
+    const syntheticEmail = toPhoneAuthEmail(digits);
+    const paddedPassword = toPhoneAuthPassword(validPin);
+    const cleanName = fullName?.trim() || null;
+
+    try {
+      const credential = await createUserWithEmailAndPassword(auth, syntheticEmail, paddedPassword);
+      if (cleanName) {
+        await updateProfile(credential.user, { displayName: cleanName }).catch(() => {});
+      }
+
+      const formattedPhone = `+91 ${digits}`;
+      await createUserProfile(credential.user.uid, {
+        uid: credential.user.uid,
+        email: null,
+        displayName: cleanName,
+        fullName: cleanName ?? undefined,
+        phoneNumber: formattedPhone,
+        contactNumber: formattedPhone,
+        authMethod: 'phone-pin',
+        onboardingCompleted: false,
+      });
+      await checkOnboardingStatus(credential.user.uid);
+    } catch (err) {
+      throw translatePhonePinAuthError(err);
+    }
+  };
+
+  const signInWithPhonePin = async (phone: string, pin: string) => {
+    const digits = normalizeIndianMobile(phone);
+    const validPin = validatePin(pin);
+    const syntheticEmail = toPhoneAuthEmail(digits);
+    const paddedPassword = toPhoneAuthPassword(validPin);
+
+    try {
+      await signInWithEmailAndPassword(auth, syntheticEmail, paddedPassword);
+    } catch (err) {
+      throw translatePhonePinAuthError(err);
+    }
+  };
+
   const signOut = async () => {
     await firebaseSignOut(auth);
   };
 
   return (
-    <AuthContext.Provider value={{ user, userProfile, loading, isOnboarded, signInWithGoogle, signOut, refreshOnboardingStatus }}>
+    <AuthContext.Provider value={{ user, userProfile, loading, isOnboarded, signInWithGoogle, signUpWithPhonePin, signInWithPhonePin, signOut, refreshOnboardingStatus }}>
       {children}
     </AuthContext.Provider>
   );
